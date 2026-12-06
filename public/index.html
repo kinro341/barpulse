@@ -290,33 +290,18 @@
       font-size: 40px;
       font-weight: 800;
       letter-spacing: -0.03em;
-      margin: 6px 0 6px;
+      margin: 6px 0 8px;
       line-height: 1.1;
     }
 
     .hero-breakeven {
       font-size: 13px;
       color: #cbd5e1;
-      margin-bottom: 14px;
+      margin: 0;
     }
 
     .hero-breakeven b {
       color: #ffffff;
-    }
-
-    .hero-footer-strip {
-      display: flex;
-      flex-wrap: wrap;
-      justify-content: space-between;
-      gap: 8px;
-      padding-top: 12px;
-      border-top: 1px solid rgba(255, 255, 255, 0.1);
-      font-size: 12px;
-      color: #94a3b8;
-    }
-
-    .hero-footer-strip b {
-      color: #f8fafc;
     }
 
     .kpi-grid-2 {
@@ -682,7 +667,6 @@
 <body>
   <div id="toast" class="toast"></div>
 
-  <!-- Скрытый input для прикрепления фото к существующему документу -->
   <input id="attach-photo-input" type="file" accept="image/*" capture="environment" class="hidden" onchange="handleAttachPhotoToExisting(event)" />
 
   <!-- ONBOARDING -->
@@ -832,12 +816,7 @@
         </div>
         <div id="pulse-net-balance" class="hero-value" style="color: var(--green-bright);">€0</div>
         <div id="pulse-breakeven-line" class="hero-breakeven">
-          Точка безубыточности (с учётом расходов и налогов): <b>€0 / день</b> (0% покрыто)
-        </div>
-        <div class="hero-footer-strip">
-          <span>Старт: <b id="hero-start-val">€0</b></span>
-          <span>Доходы − расходы: <b id="hero-pnl-val">€0</b></span>
-          <span>Налоги и SS: <b id="hero-tax-val" style="color: #fbbf24;">-€0</b></span>
+          Точка безубыточности: <b>€0 / день</b> (0% покрыто)
         </div>
       </section>
 
@@ -1040,31 +1019,18 @@
       <section class="card">
         <div class="section-head">
           <div>
-            <div class="section-title">Облачная история (Supabase)</div>
-            <div class="muted small">Сохраняет историю между устройствами и сессиями тестировщиков</div>
+            <div class="section-title">Облачная синхронизация (Supabase)</div>
+            <div id="cloud-sync-desc" class="muted small">Автоподключение через переменные окружения сервера</div>
           </div>
-          <span id="cloud-sync-pill" class="pill">Локально</span>
+          <span id="cloud-sync-pill" class="pill">Проверка...</span>
         </div>
 
-        <div class="field-group">
-          <label class="field-label">ID заведения / тестового пространства</label>
-          <input id="cfg-venue-id" type="text" placeholder="например: bar-el-puerto-demo" onchange="updateCloudConfig()" />
-        </div>
-
-        <div class="form-grid-2">
-          <div class="field-group">
-            <label class="field-label">Supabase URL</label>
-            <input id="cfg-sb-url" type="url" placeholder="https://xxxx.supabase.co" onchange="updateCloudConfig()" />
+        <div class="field-group" style="margin-bottom: 10px;">
+          <label class="field-label">ID рабочего пространства (для открытия на другом устройстве)</label>
+          <div style="display: flex; gap: 8px;">
+            <input id="cfg-venue-id" type="text" placeholder="venue_..." onchange="updateVenueId()" />
+            <button type="button" class="btn btn-secondary btn-sm" onclick="pullFromSupabase(true)">Обновить</button>
           </div>
-          <div class="field-group">
-            <label class="field-label">Supabase Anon Key</label>
-            <input id="cfg-sb-key" type="password" placeholder="eyJhbGciOi..." onchange="updateCloudConfig()" />
-          </div>
-        </div>
-
-        <div style="display: flex; flex-wrap: wrap; gap: 8px;">
-          <button type="button" class="btn btn-secondary btn-sm" onclick="pullFromSupabase(true)">Загрузить из облака</button>
-          <button type="button" class="btn btn-primary btn-sm" onclick="pushToSupabase(true)">Сохранить в облако сейчас</button>
         </div>
       </section>
 
@@ -1189,7 +1155,6 @@
         </div>
       </div>
 
-      <!-- Разделение выручки Cierre Z на наличные и безнал -->
       <div id="doc-z-split-box" class="card hidden" style="background: var(--surface-2); padding: 11px; margin-bottom: 11px; box-shadow: none;">
         <div class="field-label" style="margin-bottom: 6px;">Разбивка выручки Cierre Z по оплате (если указано на Z-отчёте)</div>
         <div class="form-grid-2" style="margin-bottom: 0;">
@@ -1371,7 +1336,7 @@
 
   <script>
     const STORAGE_KEY = 'pulse_state_v2';
-    const CLOUD_CFG_KEY = 'pulse_supabase_cfg_v1';
+    const VENUE_ID_KEY = 'pulse_venue_id_v1';
     const DAYS_META = [
       { idx: 1, short: 'Пн' },
       { idx: 2, short: 'Вт' },
@@ -1382,7 +1347,13 @@
       { idx: 0, short: 'Вс' }
     ];
 
-    let cloudCfg = loadCloudCfg();
+    let cloudConfig = {
+      url: '',
+      key: '',
+      venueId: getOrCreateVenueId(),
+      connected: false
+    };
+
     let state = loadState();
     let onboardingRegime = 'autonomo';
     let docFilter = 'all';
@@ -1393,71 +1364,93 @@
     let currentDocPhotoMime = 'image/jpeg';
     let cloudPushTimer = null;
 
-    function loadCloudCfg() {
+    function getOrCreateVenueId() {
       try {
-        const raw = localStorage.getItem(CLOUD_CFG_KEY);
-        const parsed = raw ? JSON.parse(raw) : {};
-        return {
-          venueId: parsed.venueId || window.PULSE_VENUE_ID || 'default-venue',
-          url: parsed.url || window.PULSE_SUPABASE_URL || '',
-          anonKey: parsed.anonKey || window.PULSE_SUPABASE_ANON_KEY || ''
-        };
+        const saved = localStorage.getItem(VENUE_ID_KEY);
+        if (saved && saved.trim()) return saved.trim();
+        const generated = 'venue_' + Math.random().toString(36).slice(2, 10);
+        localStorage.setItem(VENUE_ID_KEY, generated);
+        return generated;
       } catch (e) {
-        return { venueId: 'default-venue', url: '', anonKey: '' };
+        return 'venue_default';
       }
     }
 
-    function saveCloudCfg() {
-      localStorage.setItem(CLOUD_CFG_KEY, JSON.stringify(cloudCfg));
-    }
-
-    function hasSupabaseConfig() {
-      return Boolean(cloudCfg.url && cloudCfg.anonKey && cloudCfg.venueId);
-    }
-
-    function updateCloudConfig() {
-      cloudCfg.venueId = (document.getElementById('cfg-venue-id').value || '').trim() || 'default-venue';
-      cloudCfg.url = (document.getElementById('cfg-sb-url').value || '').trim().replace(/\/+$/, '');
-      cloudCfg.anonKey = (document.getElementById('cfg-sb-key').value || '').trim();
-      saveCloudCfg();
-      renderCloudPill();
-      showToast('Настройки облака сохранены');
+    function updateVenueId() {
+      const val = (document.getElementById('cfg-venue-id').value || '').trim();
+      if (!val) return;
+      cloudConfig.venueId = val;
+      try {
+        localStorage.setItem(VENUE_ID_KEY, val);
+      } catch (_) {}
+      pullFromSupabase(true);
     }
 
     function renderCloudPill() {
       const pill = document.getElementById('cloud-sync-pill');
-      if (!pill) return;
-      if (hasSupabaseConfig()) {
-        pill.textContent = `Supabase • ${cloudCfg.venueId}`;
+      const desc = document.getElementById('cloud-sync-desc');
+      if (!pill || !desc) return;
+
+      if (cloudConfig.url && cloudConfig.key) {
+        pill.textContent = cloudConfig.connected ? 'Подключено' : 'Авто-облако';
         pill.className = 'pill green';
+        desc.textContent = `Пространство: ${cloudConfig.venueId} • сохраняется автоматически`;
       } else {
-        pill.textContent = 'Локально (localStorage)';
+        pill.textContent = 'Локально';
         pill.className = 'pill';
+        desc.textContent = 'Добавьте SUPABASE_URL и SUPABASE_ANON_KEY в переменные окружения Vercel для автосинхронизации';
+      }
+    }
+
+    async function autoConnectSupabase() {
+      try {
+        const res = await fetch('/api/config');
+        const cfg = await res.json();
+        if (res.ok && cfg && cfg.supabaseUrl && cfg.supabaseKey) {
+          cloudConfig.url = String(cfg.supabaseUrl).replace(/\/+$/, '');
+          cloudConfig.key = String(cfg.supabaseKey);
+          if (cfg.defaultVenueId) {
+            cloudConfig.venueId = String(cfg.defaultVenueId);
+            try {
+              localStorage.setItem(VENUE_ID_KEY, cloudConfig.venueId);
+            } catch (_) {}
+          }
+          const venueInput = document.getElementById('cfg-venue-id');
+          if (venueInput) venueInput.value = cloudConfig.venueId;
+          renderCloudPill();
+          await pullFromSupabase(false);
+        } else {
+          renderCloudPill();
+        }
+      } catch (e) {
+        renderCloudPill();
       }
     }
 
     async function pushToSupabase(notify = false) {
-      if (!hasSupabaseConfig()) {
-        if (notify) showToast('Укажите Supabase URL и Anon Key в настройках');
+      if (!cloudConfig.url || !cloudConfig.key || !cloudConfig.venueId) {
+        if (notify) showToast('Облако ещё не настроено на сервере');
         return;
       }
       try {
-        const endpoint = `${cloudCfg.url}/rest/v1/pulse_workspaces?on_conflict=venue_id`;
+        const endpoint = `${cloudConfig.url}/rest/v1/pulse_workspaces?on_conflict=venue_id`;
         const res = await fetch(endpoint, {
           method: 'POST',
           headers: {
             'Content-Type': 'application/json',
-            'apikey': cloudCfg.anonKey,
-            'Authorization': `Bearer ${cloudCfg.anonKey}`,
+            'apikey': cloudConfig.key,
+            'Authorization': `Bearer ${cloudConfig.key}`,
             'Prefer': 'resolution=merge-duplicates,return=minimal'
           },
           body: JSON.stringify([{
-            venue_id: cloudCfg.venueId,
+            venue_id: cloudConfig.venueId,
             payload: state,
             updated_at: new Date().toISOString()
           }])
         });
         if (!res.ok) throw new Error(`HTTP ${res.status}`);
+        cloudConfig.connected = true;
+        renderCloudPill();
         if (notify) showToast('История сохранена в Supabase');
       } catch (err) {
         if (notify) showToast(`Ошибка облака: ${err.message}`);
@@ -1465,32 +1458,46 @@
     }
 
     async function pullFromSupabase(notify = false) {
-      if (!hasSupabaseConfig()) {
-        if (notify) showToast('Сначала задайте Supabase URL и Anon Key');
+      if (!cloudConfig.url || !cloudConfig.key || !cloudConfig.venueId) {
+        if (notify) showToast('Облако не настроено');
         return;
       }
       try {
-        const endpoint = `${cloudCfg.url}/rest/v1/pulse_workspaces?venue_id=eq.${encodeURIComponent(cloudCfg.venueId)}&select=payload`;
+        const endpoint = `${cloudConfig.url}/rest/v1/pulse_workspaces?venue_id=eq.${encodeURIComponent(cloudConfig.venueId)}&select=payload`;
         const res = await fetch(endpoint, {
           headers: {
-            'apikey': cloudCfg.anonKey,
-            'Authorization': `Bearer ${cloudCfg.anonKey}`
+            'apikey': cloudConfig.key,
+            'Authorization': `Bearer ${cloudConfig.key}`
           }
         });
         if (!res.ok) throw new Error(`HTTP ${res.status}`);
+        cloudConfig.connected = true;
+        renderCloudPill();
         const rows = await res.json();
         if (Array.isArray(rows) && rows.length && rows[0].payload) {
-          state = {
-            ...createEmptyState(),
-            ...rows[0].payload,
-            bar: { ...createEmptyState().bar, ...(rows[0].payload.bar || {}) }
-          };
-          localStorage.setItem(STORAGE_KEY, JSON.stringify(state));
-          syncConfigInputs();
-          renderAll();
+          const remote = rows[0].payload;
+          const hasRemoteData = Boolean(remote.onboarded || (remote.docs && remote.docs.length) || (remote.staff && remote.staff.length));
+          const hasLocalData = Boolean(state.onboarded || (state.docs && state.docs.length) || (state.staff && state.staff.length));
+          if (hasRemoteData || !hasLocalData) {
+            state = {
+              ...createEmptyState(),
+              ...remote,
+              bar: { ...createEmptyState().bar, ...(remote.bar || {}) }
+            };
+            localStorage.setItem(STORAGE_KEY, JSON.stringify(state));
+            if (state.onboarded) {
+              enterMainApp();
+            } else {
+              syncConfigInputs();
+              renderAll();
+            }
+          }
           if (notify) showToast('История загружена из Supabase');
-        } else if (notify) {
-          showToast('В облаке пока нет записей для этого ID');
+        } else {
+          if (state.onboarded || (state.docs && state.docs.length) || (state.staff && state.staff.length)) {
+            await pushToSupabase(false);
+          }
+          if (notify) showToast('Новое облачное пространство готово');
         }
       } catch (err) {
         if (notify) showToast(`Ошибка загрузки: ${err.message}`);
@@ -1498,7 +1505,7 @@
     }
 
     function scheduleCloudSync() {
-      if (!hasSupabaseConfig()) return;
+      if (!cloudConfig.url || !cloudConfig.key) return;
       clearTimeout(cloudPushTimer);
       cloudPushTimer = setTimeout(() => pushToSupabase(false), 600);
     }
@@ -1664,7 +1671,17 @@
     }
 
     function saveState() {
-      localStorage.setItem(STORAGE_KEY, JSON.stringify(state));
+      try {
+        localStorage.setItem(STORAGE_KEY, JSON.stringify(state));
+      } catch (e) {
+        const lightweight = {
+          ...state,
+          docs: (state.docs || []).map(d => ({ ...d, photoDataUrl: d.photoDataUrl ? '__photo_in_zip__' : null }))
+        };
+        try {
+          localStorage.setItem(STORAGE_KEY, JSON.stringify(lightweight));
+        } catch (_) {}
+      }
       scheduleCloudSync();
     }
 
@@ -1750,6 +1767,7 @@
       localStorage.removeItem(STORAGE_KEY);
       localStorage.removeItem('barpulse_state_v1');
       state = createEmptyState();
+      saveState();
       goToOnboardingStep(1);
       document.getElementById('main-app').classList.add('hidden');
       document.getElementById('onboarding-view').classList.remove('hidden');
@@ -1772,9 +1790,7 @@
       document.getElementById('cfg-tarifa-plana').checked = !!b.tarifaPlana;
       document.getElementById('cfg-irpf-reserve').checked = b.irpfReserve !== false;
       document.getElementById('gestor-email-input').value = b.gestorEmail || '';
-      document.getElementById('cfg-venue-id').value = cloudCfg.venueId || '';
-      document.getElementById('cfg-sb-url').value = cloudCfg.url || '';
-      document.getElementById('cfg-sb-key').value = cloudCfg.anonKey || '';
+      document.getElementById('cfg-venue-id').value = cloudConfig.venueId || '';
       renderCloudPill();
     }
 
@@ -1912,7 +1928,6 @@
       const taxAndSocialReserve = ivaPayableReserve + retaOrTaxEstimate + staffSsTotal;
       const unifiedBalance = startingTotal + netPnl - taxAndSocialReserve;
 
-      // Точка безубыточности с учётом всех расходов (постоянные + смены + SS + переменные закупки) и налогов/квот
       const [yStr, mStr] = month.split('-').map(Number);
       const daysInMonth = yStr && mStr ? new Date(yStr, mStr, 0).getDate() : 30;
       const breakEvenMonthly =
@@ -1978,11 +1993,7 @@
       statusPill.textContent = m.unifiedBalance >= 0 ? 'После трат и налогов' : 'Дефицит после налогов';
 
       document.getElementById('pulse-breakeven-line').innerHTML =
-        `Точка безубыточности (с расходами и налогами): <b>${fmtSmartEur(m.breakEvenDaily)} / день</b> (${m.breakEvenCoveragePct}% покрыто · ${fmtSmartEur(m.breakEvenMonthly)}/мес)`;
-
-      document.getElementById('hero-start-val').textContent = fmtSmartEur(m.startingTotal);
-      document.getElementById('hero-pnl-val').textContent = fmtSmartEur(m.netPnl);
-      document.getElementById('hero-tax-val').textContent = `-${fmtSmartEur(m.taxAndSocialReserve)}`;
+        `Точка безубыточности: <b>${fmtSmartEur(m.breakEvenDaily)} / день</b> (${m.breakEvenCoveragePct}% покрыто)`;
 
       const pnlEl = document.getElementById('pulse-net-pnl');
       pnlEl.textContent = fmtSmartEur(m.netPnl);
@@ -2012,7 +2023,7 @@
 
       document.getElementById('net-breakdown-content').innerHTML = `
         <div>• Выручка (Cierre Z): <b>${fmtEur(m.incomeGross)}</b></div>
-        <div>• Фактуры и чеки расходов (закупки/расходы): <b>-${fmtEur(m.expenseGross)}</b></div>
+        <div>• Фактуры и чеки расходов: <b>-${fmtEur(m.expenseGross)}</b></div>
         <div>• Постоянные расходы за месяц: <b>-${fmtEur(m.fixedMonthlyCosts)}</b></div>
         <div>• Закрытые смены (оплата + премии): <b>-${fmtEur(m.staffPayTotal)}</b></div>
         <div>• Seguridad Social (~32% от базы): <b>-${fmtEur(m.staffSsTotal)}</b></div>
@@ -2765,7 +2776,7 @@
 
     function renderGestorTab(m) {
       document.getElementById('gestor-month-pill').textContent = m.month;
-      const photoCount = m.monthDocs.filter(d => !!d.photoDataUrl).length;
+      const photoCount = m.monthDocs.filter(d => d.photoDataUrl && d.photoDataUrl.startsWith('data:image')).length;
       document.getElementById('gestor-summary-box').innerHTML = `
         <div style="font-weight:700; margin-bottom:4px;">Готово к выгрузке за ${m.month}:</div>
         <div class="muted small">• Документов в реестре: <b>${m.monthDocs.length}</b> (с фото: <b>${photoCount}</b>, Z без фото: <b>${m.missingZPhotoCount}</b>)</div>
@@ -2782,7 +2793,8 @@
 
       const rows = docs.map((d, idx) => {
         const safeVendor = (d.vendor || 'doc').toLowerCase().replace(/[^a-z0-9а-яё]+/gi, '_').slice(0, 24);
-        const photoName = d.photoDataUrl ? `fotos/${d.date || 'sin_fecha'}_${d.type}_${safeVendor}_${idx + 1}.jpg` : '';
+        const hasRealPhoto = d.photoDataUrl && d.photoDataUrl.startsWith('data:image');
+        const photoName = hasRealPhoto ? `fotos/${d.date || 'sin_fecha'}_${d.type}_${safeVendor}_${idx + 1}.jpg` : '';
         return [
           d.date || '',
           d.type || '',
@@ -2814,7 +2826,7 @@
       zip.file(`Registro_Pulse_${m.month}.csv`, csv);
 
       m.monthDocs.forEach((d, idx) => {
-        if (d.photoDataUrl && d.photoDataUrl.includes(',')) {
+        if (d.photoDataUrl && d.photoDataUrl.startsWith('data:image') && d.photoDataUrl.includes(',')) {
           const safeVendor = (d.vendor || 'doc').toLowerCase().replace(/[^a-z0-9а-яё]+/gi, '_').slice(0, 24);
           const photoName = `fotos/${d.date || 'sin_fecha'}_${d.type}_${safeVendor}_${idx + 1}.jpg`;
           const base64Part = d.photoDataUrl.split(',')[1];
@@ -2905,9 +2917,7 @@
       } else {
         document.getElementById('onboarding-view').classList.remove('hidden');
       }
-      if (hasSupabaseConfig()) {
-        pullFromSupabase(false);
-      }
+      autoConnectSupabase();
     })();
   </script>
 </body>
