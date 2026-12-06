@@ -1,0 +1,2799 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+  <meta name="theme-color" content="#0b1220" />
+  <meta name="apple-mobile-web-app-capable" content="yes" />
+  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
+  <meta name="apple-mobile-web-app-title" content="Pulse" />
+  <link rel="manifest" href="/manifest.json" />
+  <link rel="apple-touch-icon" href="/icon-192.png" />
+  <title>Pulse — Пульс бара и налоги Испании</title>
+  <script src="https://cdn.jsdelivr.net/npm/jszip@3.10.1/dist/jszip.min.js"></script>
+  <style>
+    :root {
+      --bg: #f3f5f8;
+      --surface: #ffffff;
+      --surface-2: #f8fafc;
+      --surface-3: #f1f5f9;
+      --hero-bg: #0c1322;
+      --border: #e2e8f0;
+      --text: #0f172a;
+      --text-muted: #64748b;
+      --accent: #d95d27;
+      --accent-hover: #c24e1b;
+      --accent-soft: #fff3ed;
+      --accent-border: rgba(217, 93, 39, 0.25);
+      --green: #16a34a;
+      --green-bright: #34d399;
+      --green-btn: #388e5a;
+      --green-soft: #ecfdf5;
+      --amber: #d97706;
+      --amber-bg: #fef9c3;
+      --amber-border: #fde047;
+      --red: #dc2626;
+      --red-soft: #fef2f2;
+      --blue: #2563eb;
+      --blue-soft: #eff6ff;
+      --radius: 18px;
+      --radius-sm: 12px;
+      --shadow-sm: 0 2px 8px rgba(15, 23, 42, 0.04);
+      --shadow-md: 0 8px 24px rgba(15, 23, 42, 0.08);
+    }
+
+    * {
+      box-sizing: border-box;
+      -webkit-tap-highlight-color: transparent;
+    }
+
+    html, body {
+      margin: 0;
+      padding: 0;
+      background: var(--bg);
+      color: var(--text);
+      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Inter, sans-serif;
+      line-height: 1.45;
+      min-height: 100vh;
+    }
+
+    button, input, select, textarea {
+      font-family: inherit;
+      color: inherit;
+    }
+
+    button {
+      cursor: pointer;
+      border: none;
+      background: none;
+    }
+
+    input, select, textarea {
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: var(--radius-sm);
+      padding: 10px 12px;
+      font-size: 14px;
+      width: 100%;
+      outline: none;
+      transition: border-color 0.15s ease, box-shadow 0.15s ease;
+    }
+
+    input:focus, select:focus, textarea:focus {
+      border-color: var(--accent);
+      box-shadow: 0 0 0 3px rgba(217, 93, 39, 0.12);
+    }
+
+    .app-shell {
+      max-width: 720px;
+      margin: 0 auto;
+      min-height: 100vh;
+      padding-bottom: 94px;
+    }
+
+    .onboarding-wrap {
+      max-width: 540px;
+      margin: 0 auto;
+      padding: 24px 16px 64px;
+    }
+
+    .onb-card {
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: 22px;
+      padding: 24px 20px;
+      box-shadow: var(--shadow-md);
+    }
+
+    .onb-steps {
+      display: flex;
+      gap: 6px;
+      margin-bottom: 18px;
+    }
+
+    .onb-step-dot {
+      flex: 1;
+      height: 4px;
+      border-radius: 99px;
+      background: var(--surface-3);
+    }
+
+    .onb-step-dot.active {
+      background: var(--accent);
+    }
+
+    .regime-grid {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 10px;
+      margin-top: 8px;
+    }
+
+    .regime-card {
+      text-align: left;
+      background: var(--surface-2);
+      border: 1.5px solid var(--border);
+      border-radius: var(--radius);
+      padding: 14px;
+      transition: all 0.15s ease;
+    }
+
+    .regime-card.selected {
+      border-color: var(--accent);
+      background: var(--accent-soft);
+    }
+
+    .topbar {
+      position: sticky;
+      top: 0;
+      z-index: 20;
+      background: rgba(255, 255, 255, 0.92);
+      backdrop-filter: blur(14px);
+      border-bottom: 1px solid var(--border);
+      padding: 12px 16px;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 10px;
+    }
+
+    .brand-mark-wrap {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+    }
+
+    .brand-icon-badge {
+      width: 34px;
+      height: 34px;
+      border-radius: 10px;
+      background: #0b0b12;
+      border: 1px solid rgba(168, 85, 247, 0.35);
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      flex-shrink: 0;
+      box-shadow: 0 2px 8px rgba(11, 11, 18, 0.18);
+    }
+
+    .bar-title {
+      font-size: 17px;
+      font-weight: 800;
+      letter-spacing: -0.02em;
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      color: var(--text);
+    }
+
+    .pill {
+      display: inline-flex;
+      align-items: center;
+      gap: 5px;
+      padding: 3px 9px;
+      border-radius: 999px;
+      font-size: 11px;
+      font-weight: 700;
+      background: var(--surface-3);
+      border: 1px solid var(--border);
+      color: var(--text-muted);
+    }
+
+    .pill.green { background: var(--green-soft); color: var(--green); border-color: rgba(22, 163, 74, 0.25); }
+    .pill.amber { background: #fef3c7; color: #b45309; border-color: rgba(217, 119, 6, 0.25); }
+    .pill.red { background: var(--red-soft); color: var(--red); border-color: rgba(220, 38, 38, 0.25); }
+    .pill.orange { background: var(--accent-soft); color: var(--accent); border-color: var(--accent-border); }
+    .pill.blue { background: var(--blue-soft); color: var(--blue); border-color: rgba(37, 99, 235, 0.22); }
+    .pill.dark-badge { background: rgba(255, 255, 255, 0.12); color: #e2e8f0; border-color: rgba(255, 255, 255, 0.16); }
+
+    .btn {
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      gap: 6px;
+      padding: 11px 16px;
+      border-radius: var(--radius-sm);
+      font-size: 13px;
+      font-weight: 700;
+      transition: all 0.15s ease;
+    }
+
+    .btn-primary {
+      background: var(--accent);
+      color: #fff;
+      box-shadow: 0 2px 8px rgba(217, 93, 39, 0.28);
+    }
+
+    .btn-primary:hover { background: var(--accent-hover); }
+
+    .btn-secondary {
+      background: var(--surface);
+      border: 1px solid var(--border);
+      color: var(--text);
+      box-shadow: var(--shadow-sm);
+    }
+
+    .btn-secondary:hover { background: var(--surface-2); }
+
+    .btn-green {
+      background: var(--green-btn);
+      color: #ffffff;
+      box-shadow: 0 2px 8px rgba(56, 142, 90, 0.25);
+    }
+
+    .btn-green:hover { filter: brightness(1.05); }
+
+    .btn-danger-soft {
+      background: var(--red-soft);
+      color: var(--red);
+      border: 1px solid rgba(220, 38, 38, 0.22);
+    }
+
+    .btn-sm {
+      padding: 6px 11px;
+      font-size: 12px;
+      border-radius: 10px;
+    }
+
+    .content {
+      padding: 16px;
+      display: flex;
+      flex-direction: column;
+      gap: 14px;
+    }
+
+    .card {
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: var(--radius);
+      padding: 16px;
+      box-shadow: var(--shadow-sm);
+    }
+
+    .hero-balance-card {
+      background: var(--hero-bg);
+      color: #ffffff;
+      border-radius: 22px;
+      padding: 20px;
+      box-shadow: 0 12px 28px rgba(12, 19, 34, 0.18);
+    }
+
+    .hero-label {
+      font-size: 12px;
+      color: #94a3b8;
+      text-transform: uppercase;
+      letter-spacing: 0.06em;
+      font-weight: 700;
+    }
+
+    .hero-value {
+      font-size: 40px;
+      font-weight: 800;
+      letter-spacing: -0.03em;
+      margin: 6px 0 6px;
+      line-height: 1.1;
+    }
+
+    .hero-breakeven {
+      font-size: 13px;
+      color: #cbd5e1;
+      margin-bottom: 14px;
+    }
+
+    .hero-breakeven b {
+      color: #ffffff;
+    }
+
+    .hero-footer-strip {
+      display: flex;
+      flex-wrap: wrap;
+      justify-content: space-between;
+      gap: 8px;
+      padding-top: 12px;
+      border-top: 1px solid rgba(255, 255, 255, 0.1);
+      font-size: 12px;
+      color: #94a3b8;
+    }
+
+    .hero-footer-strip b {
+      color: #f8fafc;
+    }
+
+    .kpi-grid-2 {
+      display: grid;
+      grid-template-columns: repeat(2, 1fr);
+      gap: 12px;
+    }
+
+    .kpi-grid-3 {
+      display: grid;
+      grid-template-columns: repeat(3, 1fr);
+      gap: 10px;
+    }
+
+    @media (max-width: 520px) {
+      .kpi-grid-2, .kpi-grid-3 {
+        grid-template-columns: 1fr;
+      }
+    }
+
+    .kpi-card {
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: var(--radius);
+      padding: 15px;
+      box-shadow: var(--shadow-sm);
+    }
+
+    .mini-stat {
+      background: var(--surface-2);
+      border: 1px solid var(--border);
+      border-radius: 13px;
+      padding: 12px;
+    }
+
+    .mini-stat-label {
+      font-size: 12px;
+      font-weight: 600;
+      color: var(--text-muted);
+      margin-bottom: 4px;
+    }
+
+    .mini-stat-val {
+      font-size: 22px;
+      font-weight: 800;
+      letter-spacing: -0.02em;
+    }
+
+    .clickable-stat {
+      text-align: left;
+      width: 100%;
+      transition: transform 0.12s ease, border-color 0.12s ease;
+    }
+
+    .clickable-stat:hover {
+      border-color: var(--accent);
+      transform: translateY(-1px);
+    }
+
+    .tax-rows {
+      display: flex;
+      flex-direction: column;
+      gap: 8px;
+      margin-top: 12px;
+      padding-top: 12px;
+      border-top: 1px solid var(--border);
+    }
+
+    .tax-row {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      font-size: 13px;
+      color: #334155;
+    }
+
+    .tax-row b {
+      font-weight: 700;
+      color: var(--text);
+    }
+
+    .ticket-iva-banner {
+      background: var(--amber-bg);
+      border: 1px solid var(--amber-border);
+      border-radius: var(--radius);
+      padding: 14px 16px;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 12px;
+    }
+
+    .section-head {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
+      margin-bottom: 10px;
+    }
+
+    .section-title {
+      font-size: 15px;
+      font-weight: 700;
+      color: var(--text);
+    }
+
+    .muted { color: var(--text-muted); font-size: 13px; }
+    .small { font-size: 12px; }
+
+    .quick-actions-2 {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 10px;
+    }
+
+    @media (max-width: 480px) {
+      .quick-actions-2 {
+        grid-template-columns: 1fr;
+      }
+    }
+
+    .doc-item {
+      background: var(--surface-2);
+      border: 1px solid var(--border);
+      border-radius: 13px;
+      padding: 12px;
+      display: flex;
+      flex-direction: column;
+      gap: 8px;
+    }
+
+    .doc-top {
+      display: flex;
+      align-items: flex-start;
+      justify-content: space-between;
+      gap: 10px;
+    }
+
+    .doc-amount {
+      font-size: 16px;
+      font-weight: 700;
+      text-align: right;
+      white-space: nowrap;
+    }
+
+    .filter-row {
+      display: flex;
+      gap: 6px;
+      overflow-x: auto;
+      padding-bottom: 4px;
+    }
+
+    .chip {
+      padding: 6px 12px;
+      border-radius: 999px;
+      font-size: 12px;
+      font-weight: 600;
+      background: var(--surface-2);
+      border: 1px solid var(--border);
+      color: var(--text-muted);
+      white-space: nowrap;
+    }
+
+    .chip.active {
+      background: var(--accent);
+      border-color: var(--accent);
+      color: #fff;
+    }
+
+    .staff-card {
+      background: var(--surface-2);
+      border: 1px solid var(--border);
+      border-radius: 14px;
+      padding: 12px;
+      display: flex;
+      flex-direction: column;
+      gap: 10px;
+    }
+
+    .days-row {
+      display: flex;
+      gap: 6px;
+      flex-wrap: wrap;
+    }
+
+    .day-btn {
+      min-width: 38px;
+      height: 34px;
+      padding: 0 8px;
+      border-radius: 9px;
+      font-size: 12px;
+      font-weight: 700;
+      background: var(--surface);
+      border: 1px solid var(--border);
+      color: var(--text-muted);
+    }
+
+    .day-btn.active {
+      background: var(--accent-soft);
+      border-color: var(--accent);
+      color: var(--accent);
+    }
+
+    .per-day-grid {
+      display: flex;
+      flex-direction: column;
+      gap: 8px;
+      margin-top: 8px;
+    }
+
+    .per-day-row {
+      display: grid;
+      grid-template-columns: 78px 1fr 1fr auto;
+      gap: 8px;
+      align-items: center;
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: 10px;
+      padding: 8px;
+    }
+
+    @media (max-width: 520px) {
+      .per-day-row {
+        grid-template-columns: 64px 1fr 1fr auto;
+        gap: 6px;
+      }
+    }
+
+    .bottom-nav {
+      position: fixed;
+      bottom: 0;
+      left: 0;
+      right: 0;
+      z-index: 25;
+      background: rgba(255, 255, 255, 0.96);
+      backdrop-filter: blur(16px);
+      border-top: 1px solid var(--border);
+      display: flex;
+      justify-content: center;
+    }
+
+    .bottom-nav-inner {
+      width: 100%;
+      max-width: 720px;
+      display: grid;
+      grid-template-columns: repeat(4, 1fr);
+      gap: 6px;
+      padding: 6px 10px calc(6px + env(safe-area-inset-bottom));
+    }
+
+    .nav-btn {
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      gap: 3px;
+      padding: 7px 4px;
+      border-radius: 12px;
+      color: var(--text-muted);
+      font-size: 11px;
+      font-weight: 700;
+      transition: all 0.15s ease;
+    }
+
+    .nav-btn.active {
+      color: var(--accent);
+      background: var(--accent-soft);
+    }
+
+    .modal-backdrop {
+      position: fixed;
+      inset: 0;
+      z-index: 50;
+      background: rgba(15, 23, 42, 0.55);
+      backdrop-filter: blur(4px);
+      display: none;
+      align-items: flex-end;
+      justify-content: center;
+      padding: 12px;
+    }
+
+    .modal-backdrop.open {
+      display: flex;
+    }
+
+    @media (min-width: 600px) {
+      .modal-backdrop {
+        align-items: center;
+      }
+    }
+
+    .modal-box {
+      width: 100%;
+      max-width: 540px;
+      max-height: 88vh;
+      overflow-y: auto;
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: 22px;
+      padding: 20px;
+      box-shadow: 0 24px 60px rgba(15, 23, 42, 0.25);
+    }
+
+    .form-grid-2 {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 10px;
+    }
+
+    .field-label {
+      display: block;
+      font-size: 12px;
+      color: var(--text-muted);
+      margin-bottom: 4px;
+      font-weight: 600;
+    }
+
+    .field-group {
+      margin-bottom: 11px;
+    }
+
+    .toast {
+      position: fixed;
+      top: 66px;
+      left: 50%;
+      transform: translateX(-50%);
+      z-index: 70;
+      background: var(--hero-bg);
+      border: 1px solid rgba(255, 255, 255, 0.15);
+      color: #ffffff;
+      padding: 9px 16px;
+      border-radius: 999px;
+      font-size: 12px;
+      font-weight: 600;
+      box-shadow: 0 10px 25px rgba(15, 23, 42, 0.28);
+      display: none;
+      max-width: 92vw;
+      text-align: center;
+    }
+
+    .toast.show {
+      display: block;
+    }
+
+    .photo-preview {
+      width: 100%;
+      max-height: 180px;
+      object-fit: contain;
+      border-radius: 10px;
+      background: var(--surface-2);
+      border: 1px solid var(--border);
+      margin-top: 8px;
+    }
+
+    .hidden { display: none !important; }
+  </style>
+</head>
+<body>
+  <div id="toast" class="toast"></div>
+
+  <!-- ONBOARDING -->
+  <div id="onboarding-view" class="onboarding-wrap hidden">
+    <div class="onb-card">
+      <div class="onb-steps">
+        <div class="onb-step-dot active" id="dot-1"></div>
+        <div class="onb-step-dot" id="dot-2"></div>
+        <div class="onb-step-dot" id="dot-3"></div>
+      </div>
+
+      <div id="onb-step-1">
+        <div class="pill orange" style="margin-bottom: 8px;">Pulse • Испания</div>
+        <h2 style="margin: 0 0 6px; font-size: 21px;">Быстрый старт за 30 секунд</h2>
+        <p class="muted" style="margin: 0 0 14px;">Укажите режим работы заведения в Испании и стартовые остатки — всё остальное можно уточнить позже.</p>
+
+        <div class="field-group">
+          <label class="field-label">Название бара / кафе</label>
+          <input id="onb-name" type="text" placeholder="Например: Bar El Puerto" />
+        </div>
+
+        <div class="form-grid-2">
+          <div class="field-group">
+            <label class="field-label">Город / провинция</label>
+            <input id="onb-city" type="text" value="Alicante" />
+          </div>
+          <div class="field-group">
+            <label class="field-label">NIF / CIF (опционально)</label>
+            <input id="onb-nif" type="text" placeholder="B03987111" />
+          </div>
+        </div>
+
+        <div class="field-group">
+          <label class="field-label">Форма бизнеса</label>
+          <div class="regime-grid">
+            <button type="button" class="regime-card selected" id="regime-autonomo" onclick="selectOnboardingRegime('autonomo')">
+              <div style="font-weight: 700; font-size: 14px;">Autónomo</div>
+              <div class="muted small" style="margin-top: 3px;">RETA по доходу + IRPF + IVA 10%/21%</div>
+            </button>
+            <button type="button" class="regime-card" id="regime-sl" onclick="selectOnboardingRegime('sl')">
+              <div style="font-weight: 700; font-size: 14px;">Sociedad Limitada (SL)</div>
+              <div class="muted small" style="margin-top: 3px;">Резерв налога на прибыль + IVA 10%/21%</div>
+            </button>
+          </div>
+        </div>
+
+        <div style="display: flex; justify-content: space-between; gap: 10px; margin-top: 16px;">
+          <button type="button" class="btn btn-secondary" onclick="loadDemoAndEnter()">Демо-данные</button>
+          <button type="button" class="btn btn-primary" onclick="goToOnboardingStep(2)">Далее →</button>
+        </div>
+      </div>
+
+      <div id="onb-step-2" class="hidden">
+        <h2 style="margin: 0 0 6px; font-size: 20px;">Стартовые деньги и налоги</h2>
+        <p class="muted" style="margin: 0 0 14px;">Стартовая касса и банк входят в единый «Остаток» вместе с результатом за период и налоговым резервом.</p>
+
+        <div class="form-grid-2">
+          <div class="field-group">
+            <label class="field-label">Стартовая касса (€)</label>
+            <input id="onb-cash" type="number" step="0.01" value="600" />
+          </div>
+          <div class="field-group">
+            <label class="field-label">Стартовый банк (€)</label>
+            <input id="onb-bank" type="number" step="0.01" value="4000" />
+          </div>
+        </div>
+
+        <div class="field-group">
+          <label class="field-label">Постоянные расходы в месяц (аренда, свет, интернет, €)</label>
+          <input id="onb-fixed" type="number" step="0.01" value="1400" />
+        </div>
+
+        <div id="onb-autonomo-opts" class="card" style="background: var(--surface-2); padding: 12px; margin-bottom: 12px; box-shadow: none;">
+          <label style="display: flex; align-items: center; gap: 8px; font-size: 13px; cursor: pointer; margin-bottom: 8px;">
+            <input id="onb-tarifa-plana" type="checkbox" style="width: auto;" />
+            <span>Tarifa Plana (льготная квота RETA ~€86/мес вместо расчётной по доходу)</span>
+          </label>
+          <label style="display: flex; align-items: center; gap: 8px; font-size: 13px; cursor: pointer;">
+            <input id="onb-irpf-reserve" type="checkbox" checked style="width: auto;" />
+            <span>Откладывать резерв под IRPF (20% от чистой прибыли)</span>
+          </label>
+        </div>
+
+        <div style="display: flex; justify-content: space-between; gap: 10px; margin-top: 14px;">
+          <button type="button" class="btn btn-secondary" onclick="goToOnboardingStep(1)">← Назад</button>
+          <button type="button" class="btn btn-primary" onclick="goToOnboardingStep(3)">Далее →</button>
+        </div>
+      </div>
+
+      <div id="onb-step-3" class="hidden">
+        <h2 style="margin: 0 0 6px; font-size: 20px;">Хестор и запуск</h2>
+        <p class="muted" style="margin: 0 0 14px;">Укажите email хестора для быстрой отправки архива (CSV + фото документов за месяц).</p>
+
+        <div class="field-group">
+          <label class="field-label">Email хестора (опционально)</label>
+          <input id="onb-gestor-email" type="email" placeholder="gestoria@ejemplo.es" />
+        </div>
+
+        <div class="card" style="background: var(--surface-2); padding: 12px; margin-bottom: 14px; box-shadow: none;">
+          <div style="font-weight: 700; font-size: 13px; margin-bottom: 4px;">Что уже внутри Pulse:</div>
+          <div class="muted small">• Единый «Остаток» с учётом стартовых средств, доходов/расходов и налогового резерва</div>
+          <div class="muted small">• Точка безубыточности и детальная разбивка по RETA, IRPF, SS и IVA</div>
+          <div class="muted small">• Распознавание чеков, фактур и Cierre Z по фото + выгрузка ZIP для хестора</div>
+        </div>
+
+        <div style="display: flex; flex-wrap: wrap; justify-content: space-between; gap: 10px;">
+          <button type="button" class="btn btn-secondary" onclick="goToOnboardingStep(2)">← Назад</button>
+          <div style="display: flex; gap: 8px;">
+            <button type="button" class="btn btn-secondary" onclick="loadDemoAndEnter()">Загрузить демо-данные</button>
+            <button type="button" class="btn btn-green" onclick="finishOnboarding()">Начать с чистого листа</button>
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- MAIN APP -->
+  <div id="main-app" class="app-shell hidden">
+    <header class="topbar">
+      <div class="brand-mark-wrap">
+        <div class="brand-icon-badge" aria-hidden="true">
+          <svg width="20" height="20" viewBox="0 0 24 24" fill="none">
+            <path d="M6 4.5H13.5C16.5376 4.5 19 6.96243 19 10C19 13.0376 16.5376 15.5 13.5 15.5H10V19.5H6V4.5Z" fill="#2c243b" stroke="#7c5dfa" stroke-width="1.4"/>
+            <path d="M2 12.5H6.5L8.5 8.5L11.5 16.5L14.5 10.5L16.5 12.5H22" stroke="#c084fc" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/>
+          </svg>
+        </div>
+        <div>
+          <div class="bar-title">
+            <span id="header-bar-name">Bar El Puerto</span>
+            <span id="header-regime-pill" class="pill orange">AUTÓNOMO</span>
+          </div>
+          <div id="header-sub" class="muted small">Alicante • NIF B03987111</div>
+        </div>
+      </div>
+      <div style="display: flex; align-items: center; gap: 8px;">
+        <input id="month-picker" type="month" style="width: auto; padding: 6px 9px; font-size: 12px;" onchange="renderAll()" />
+        <button type="button" class="btn btn-primary btn-sm" onclick="openDocModal('auto')">+ Документ</button>
+      </div>
+    </header>
+
+    <!-- TAB 1: PULSE -->
+    <main id="tab-pulse" class="content">
+      <section class="hero-balance-card">
+        <div style="display: flex; justify-content: space-between; align-items: center; gap: 8px;">
+          <span class="hero-label">ОСТАТОК</span>
+          <span id="pulse-status-pill" class="pill dark-badge">После трат и налогов</span>
+        </div>
+        <div id="pulse-net-balance" class="hero-value" style="color: var(--green-bright);">€0</div>
+        <div id="pulse-breakeven-line" class="hero-breakeven">
+          Точка безубыточности: <b>€0 / день</b> (0% покрыто)
+        </div>
+        <div class="hero-footer-strip">
+          <span>Старт: <b id="hero-start-val">€0</b></span>
+          <span>Доходы − расходы: <b id="hero-pnl-val">€0</b></span>
+          <span>Налоги и SS: <b id="hero-tax-val" style="color: #fbbf24;">-€0</b></span>
+        </div>
+      </section>
+
+      <div class="kpi-grid-2">
+        <button type="button" class="kpi-card clickable-stat" onclick="switchTab('docs', { showNetBreakdown: true })">
+          <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 6px;">
+            <span class="mini-stat-label" style="margin: 0; color: var(--text);">Доходы минус расходы</span>
+            <span style="color: var(--accent); font-weight: 700;">→</span>
+          </div>
+          <div id="pulse-net-pnl" class="mini-stat-val" style="color: var(--green);">€0</div>
+          <div id="pulse-pnl-sub" class="muted small" style="margin-top: 6px;">
+            Z: <b style="color: var(--green);">€0</b> · Траты: <b style="color: var(--red);">€0</b>
+          </div>
+        </button>
+
+        <div class="kpi-card">
+          <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 6px;">
+            <span class="mini-stat-label" style="margin: 0; color: var(--text);">Касса / Банк</span>
+            <span class="pill" style="font-size: 10px;">Живые деньги</span>
+          </div>
+          <div style="display: flex; align-items: baseline; gap: 6px; flex-wrap: wrap;">
+            <span id="pulse-cash" class="mini-stat-val">€0</span>
+            <span class="muted small">· Банк: <b id="pulse-bank" style="color: var(--text);">€0</b></span>
+          </div>
+          <div class="muted small" style="margin-top: 6px;">
+            Отсрочка: <b id="pulse-deferred" style="color: var(--amber);">€0</b>
+          </div>
+        </div>
+      </div>
+
+      <section class="card">
+        <div style="display: flex; justify-content: space-between; align-items: flex-start; gap: 8px;">
+          <div>
+            <div class="section-title">Налоговый резерв и квоты</div>
+            <div id="pulse-tax-model-sub" class="muted small">Модель Autónomo · Авто-RETA + IRPF + IVA</div>
+          </div>
+          <div id="pulse-tax-reserve" style="font-size: 18px; font-weight: 800; color: var(--accent);">€0</div>
+        </div>
+
+        <div class="tax-rows" id="pulse-tax-breakdown-rows">
+          <div class="tax-row">
+            <span>RETA (авто по доходу):</span>
+            <b id="tax-row-reta">€0</b>
+          </div>
+          <div class="tax-row">
+            <span id="tax-row-irpf-label">Резерв IRPF (Modelo 130):</span>
+            <b id="tax-row-irpf">€0</b>
+          </div>
+          <div class="tax-row">
+            <span>Seguridad Social по закрытым сменам (~32%):</span>
+            <b id="tax-row-ss">€0</b>
+          </div>
+          <div class="tax-row">
+            <span>Сальдо IVA к уплате (Z − Facturas):</span>
+            <b id="tax-row-iva">€0</b>
+          </div>
+        </div>
+      </section>
+
+      <section class="ticket-iva-banner">
+        <div>
+          <div style="font-weight: 700; font-size: 13px; color: #78350f;">Незачтённый IVA по Tickets</div>
+          <div class="small" style="color: #92400e;">По упрощённым чекам (tickets) IVA не вычитается из налога</div>
+        </div>
+        <div id="pulse-unclaimed-ticket-iva" style="font-size: 17px; font-weight: 800; color: #b45309; white-space: nowrap;">
+          €0.00
+        </div>
+      </section>
+
+      <div class="quick-actions-2">
+        <button type="button" class="btn btn-green" onclick="openDocModal('z_report')">+ Закрыть день (Cierre Z)</button>
+        <button type="button" class="btn btn-secondary" onclick="openDocModal('ticket')">+ Добавить Ticket</button>
+      </div>
+
+      <section class="card">
+        <div class="section-head">
+          <span class="section-title">Последние документы</span>
+          <button type="button" class="btn btn-secondary btn-sm" onclick="switchTab('docs')">Все документы →</button>
+        </div>
+        <div id="pulse-recent-docs" style="display: flex; flex-direction: column; gap: 8px;"></div>
+      </section>
+    </main>
+
+    <!-- TAB 2: DOCS -->
+    <main id="tab-docs" class="content hidden">
+      <div id="net-breakdown-banner" class="card hidden" style="border-color: var(--accent-border); background: var(--accent-soft);">
+        <div class="section-head" style="margin-bottom: 6px;">
+          <span class="section-title">Расшифровка: Доходы минус расходы за период</span>
+          <button type="button" class="btn btn-secondary btn-sm" onclick="toggleNetBreakdown(false)">Скрыть</button>
+        </div>
+        <div id="net-breakdown-content" class="muted small" style="color: var(--text);"></div>
+      </div>
+
+      <section class="card">
+        <div class="section-head">
+          <span class="section-title">Документы и налоги IVA (10% / 21%)</span>
+          <button type="button" class="btn btn-primary btn-sm" onclick="openDocModal('auto')">+ Документ</button>
+        </div>
+
+        <div class="kpi-grid-3" style="margin-bottom: 12px;">
+          <div class="mini-stat">
+            <div class="mini-stat-label">IVA repercutido (продажи)</div>
+            <div id="docs-iva-out" class="mini-stat-val" style="color: var(--green);">€0.00</div>
+          </div>
+          <div class="mini-stat">
+            <div class="mini-stat-label">IVA soportado (Facturas)</div>
+            <div id="docs-iva-in" class="mini-stat-val" style="color: var(--blue);">€0.00</div>
+          </div>
+          <div class="mini-stat">
+            <div class="mini-stat-label">Сальдо IVA (Z − Facturas)</div>
+            <div id="docs-iva-balance" class="mini-stat-val" style="color: var(--amber);">€0.00</div>
+          </div>
+        </div>
+
+        <div class="filter-row" style="margin-bottom: 10px;">
+          <button type="button" class="chip active" data-filter="all" onclick="setDocFilter('all', this)">Все</button>
+          <button type="button" class="chip" data-filter="z_report" onclick="setDocFilter('z_report', this)">Cierre Z</button>
+          <button type="button" class="chip" data-filter="factura" onclick="setDocFilter('factura', this)">Facturas</button>
+          <button type="button" class="chip" data-filter="deferred" onclick="setDocFilter('deferred', this)">Отсрочка</button>
+          <button type="button" class="chip" data-filter="ticket" onclick="setDocFilter('ticket', this)">Tickets</button>
+        </div>
+
+        <div id="docs-list" style="display: flex; flex-direction: column; gap: 8px;"></div>
+      </section>
+    </main>
+
+    <!-- TAB 3: STAFF & WEEKLY SCHEDULE -->
+    <main id="tab-staff" class="content hidden">
+      <section class="card">
+        <div class="section-head">
+          <div>
+            <div class="section-title">Команда и недельный график (Пн–Вс)</div>
+            <div class="muted small">Повторяется каждую неделю автоматически • Без календаря на месяц</div>
+          </div>
+          <button type="button" class="btn btn-primary btn-sm" onclick="openStaffModal(null)">+ Сотрудник</button>
+        </div>
+
+        <div class="kpi-grid-3" style="margin-bottom: 12px;">
+          <div class="mini-stat">
+            <div class="mini-stat-label">Планово сегодня</div>
+            <div id="staff-today-count" class="mini-stat-val">0 чел.</div>
+          </div>
+          <div class="mini-stat">
+            <div class="mini-stat-label">Закрыто смен (оплаты+премии)</div>
+            <div id="staff-closed-pay" class="mini-stat-val">€0.00</div>
+          </div>
+          <div class="mini-stat">
+            <div class="mini-stat-label">SS (~32% от базы)</div>
+            <div id="staff-closed-ss" class="mini-stat-val" style="color: var(--amber);">€0.00</div>
+          </div>
+        </div>
+
+        <div id="staff-list" style="display: flex; flex-direction: column; gap: 10px;"></div>
+      </section>
+
+      <section class="card">
+        <div class="section-head">
+          <span class="section-title">Журнал закрытых смен за период</span>
+          <span id="shifts-count-pill" class="pill">0 смен</span>
+        </div>
+        <div id="shifts-log-list" style="display: flex; flex-direction: column; gap: 8px;"></div>
+      </section>
+    </main>
+
+    <!-- TAB 4: GESTOR & CLOUD SYNC -->
+    <main id="tab-gestor" class="content hidden">
+      <section class="card">
+        <div class="section-head">
+          <div>
+            <div class="section-title">Пакет для хестора</div>
+            <div class="muted small">CSV-реестр (IVA 10%/21%, отсрочки, NIF) + все фото за выбранный месяц в ZIP</div>
+          </div>
+          <span id="gestor-month-pill" class="pill orange">2026-12</span>
+        </div>
+
+        <div class="field-group">
+          <label class="field-label">Email хестора</label>
+          <div style="display: flex; gap: 8px;">
+            <input id="gestor-email-input" type="email" placeholder="gestoria@ejemplo.es" onchange="saveGestorEmail()" />
+            <button type="button" class="btn btn-secondary btn-sm" onclick="openMailtoGestor()">Письмо</button>
+          </div>
+        </div>
+
+        <div style="display: flex; flex-wrap: wrap; gap: 8px; margin-top: 12px;">
+          <button type="button" class="btn btn-green" onclick="handleShareOrDownloadZip()">
+            Собрать и отправить ZIP хестору
+          </button>
+          <button type="button" class="btn btn-secondary" onclick="downloadCsvOnly()">
+            Скачать только CSV
+          </button>
+          <button type="button" class="btn btn-secondary" onclick="downloadJsonBackup()">
+            Резервная копия JSON
+          </button>
+        </div>
+
+        <div id="gestor-summary-box" class="mini-stat" style="margin-top: 14px;"></div>
+      </section>
+
+      <section class="card">
+        <div class="section-head">
+          <div>
+            <div class="section-title">Облачная история (Supabase)</div>
+            <div class="muted small">Сохраняет историю между устройствами и сессиями тестировщиков</div>
+          </div>
+          <span id="cloud-sync-pill" class="pill">Локально</span>
+        </div>
+
+        <div class="field-group">
+          <label class="field-label">ID заведения / тестового пространства</label>
+          <input id="cfg-venue-id" type="text" placeholder="например: bar-el-puerto-demo" onchange="updateCloudConfig()" />
+        </div>
+
+        <div class="form-grid-2">
+          <div class="field-group">
+            <label class="field-label">Supabase URL</label>
+            <input id="cfg-sb-url" type="url" placeholder="https://xxxx.supabase.co" onchange="updateCloudConfig()" />
+          </div>
+          <div class="field-group">
+            <label class="field-label">Supabase Anon Key</label>
+            <input id="cfg-sb-key" type="password" placeholder="eyJhbGciOi..." onchange="updateCloudConfig()" />
+          </div>
+        </div>
+
+        <div style="display: flex; flex-wrap: wrap; gap: 8px;">
+          <button type="button" class="btn btn-secondary btn-sm" onclick="pullFromSupabase(true)">Загрузить из облака</button>
+          <button type="button" class="btn btn-primary btn-sm" onclick="pushToSupabase(true)">Сохранить в облако сейчас</button>
+        </div>
+      </section>
+
+      <section class="card">
+        <div class="section-head">
+          <span class="section-title">Настройки заведения и сброс</span>
+        </div>
+        <div class="form-grid-2">
+          <div class="field-group">
+            <label class="field-label">Стартовая касса (€)</label>
+            <input id="cfg-starting-cash" type="number" step="0.01" onchange="updateBarConfig()" />
+          </div>
+          <div class="field-group">
+            <label class="field-label">Стартовый банк (€)</label>
+            <input id="cfg-starting-bank" type="number" step="0.01" onchange="updateBarConfig()" />
+          </div>
+        </div>
+        <div class="form-grid-2">
+          <div class="field-group">
+            <label class="field-label">Режим</label>
+            <select id="cfg-regime" onchange="updateBarConfig()">
+              <option value="autonomo">Autónomo</option>
+              <option value="sl">Sociedad Limitada (SL)</option>
+            </select>
+          </div>
+          <div class="field-group">
+            <label class="field-label">Постоянные расходы / мес (€)</label>
+            <input id="cfg-fixed-costs" type="number" step="0.01" onchange="updateBarConfig()" />
+          </div>
+        </div>
+        <div style="display: flex; flex-wrap: wrap; gap: 12px; margin-bottom: 14px;">
+          <label style="display: flex; align-items: center; gap: 6px; font-size: 13px; cursor: pointer;">
+            <input id="cfg-tarifa-plana" type="checkbox" style="width: auto;" onchange="updateBarConfig()" />
+            <span>Tarifa Plana RETA</span>
+          </label>
+          <label style="display: flex; align-items: center; gap: 6px; font-size: 13px; cursor: pointer;">
+            <input id="cfg-irpf-reserve" type="checkbox" style="width: auto;" onchange="updateBarConfig()" />
+            <span>Резерв IRPF (20%)</span>
+          </label>
+        </div>
+
+        <button type="button" class="btn btn-danger-soft btn-sm" onclick="resetToOnboarding()">
+          Сбросить данные к опросу
+        </button>
+      </section>
+    </main>
+
+    <nav class="bottom-nav">
+      <div class="bottom-nav-inner">
+        <button type="button" class="nav-btn active" id="nav-pulse" onclick="switchTab('pulse')">
+          <span>◉</span>
+          <span>Пульс</span>
+        </button>
+        <button type="button" class="nav-btn" id="nav-docs" onclick="switchTab('docs')">
+          <span>📄</span>
+          <span>Документы</span>
+        </button>
+        <button type="button" class="nav-btn" id="nav-staff" onclick="switchTab('staff')">
+          <span>👥</span>
+          <span>Команда</span>
+        </button>
+        <button type="button" class="nav-btn" id="nav-gestor" onclick="switchTab('gestor')">
+          <span>📁</span>
+          <span>Хестор</span>
+        </button>
+      </div>
+    </nav>
+  </div>
+
+  <!-- MODAL: ADD DOCUMENT + AI OCR -->
+  <div id="doc-modal" class="modal-backdrop" onclick="if(event.target===this) closeDocModal()">
+    <div class="modal-box">
+      <div class="section-head">
+        <span id="doc-modal-title" class="section-title">Новый документ</span>
+        <button type="button" class="btn btn-secondary btn-sm" onclick="closeDocModal()">✕</button>
+      </div>
+
+      <div class="field-group">
+        <label class="field-label">Фото чека, фактуры или Cierre Z (автораспознавание через /api/parse-document)</label>
+        <input id="doc-photo-input" type="file" accept="image/*" capture="environment" onchange="handleDocPhotoChange(event)" />
+        <div id="doc-ocr-status" class="muted small" style="margin-top: 5px;"></div>
+        <img id="doc-photo-preview" class="photo-preview hidden" alt="Предпросмотр документа" />
+      </div>
+
+      <div class="form-grid-2">
+        <div class="field-group">
+          <label class="field-label">Тип документа</label>
+          <select id="doc-type" onchange="onDocTypeChange()">
+            <option value="z_report">Cierre Z (выручка дня)</option>
+            <option value="factura">Factura (расход / поставщик)</option>
+            <option value="ticket">Ticket (чек расхода)</option>
+          </select>
+        </div>
+        <div class="field-group">
+          <label class="field-label">Дата документа</label>
+          <input id="doc-date" type="date" />
+        </div>
+      </div>
+
+      <div class="form-grid-2">
+        <div class="field-group">
+          <label class="field-label">Поставщик / описание</label>
+          <input id="doc-vendor" type="text" placeholder="Например: Bodegas Levante" />
+        </div>
+        <div class="field-group">
+          <label class="field-label">NIF / CIF (если есть)</label>
+          <input id="doc-nif" type="text" placeholder="B03112233" />
+        </div>
+      </div>
+
+      <div class="form-grid-2">
+        <div class="field-group">
+          <label class="field-label">Номер документа</label>
+          <input id="doc-number" type="text" placeholder="FAC-2026-014" />
+        </div>
+        <div class="field-group">
+          <label class="field-label">Способ оплаты</label>
+          <select id="doc-payment-method">
+            <option value="banco">Банк / карта (Banco)</option>
+            <option value="efectivo">Наличные (Efectivo)</option>
+          </select>
+        </div>
+      </div>
+
+      <div id="doc-deferred-box" class="card" style="background: var(--surface-2); padding: 11px; margin-bottom: 11px; box-shadow: none;">
+        <label style="display: flex; align-items: center; gap: 8px; font-size: 13px; cursor: pointer;">
+          <input id="doc-is-deferred" type="checkbox" style="width: auto;" onchange="toggleDueDateInput()" />
+          <span>Оплата с отсрочкой (Pago aplazado)</span>
+        </label>
+        <div id="doc-due-date-wrap" class="hidden" style="margin-top: 8px;">
+          <label class="field-label">Дата оплаты по отсрочке</label>
+          <div style="display: flex; gap: 6px; margin-bottom: 6px;">
+            <button type="button" class="chip" onclick="addDaysToDocDate(15)">+15 дн.</button>
+            <button type="button" class="chip" onclick="addDaysToDocDate(30)">+30 дн.</button>
+            <button type="button" class="chip" onclick="addDaysToDocDate(60)">+60 дн.</button>
+          </div>
+          <input id="doc-due-date" type="date" />
+        </div>
+      </div>
+
+      <div class="form-grid-2">
+        <div class="field-group">
+          <label class="field-label">Итого с IVA (€)</label>
+          <input id="doc-total" type="number" step="0.01" placeholder="0.00" oninput="recalcFromTotalIfEmpty()" />
+        </div>
+        <div class="field-group">
+          <label class="field-label">Ставка / режим IVA</label>
+          <select id="doc-vat-mode" onchange="applyPresetVatIfNeeded()">
+            <option value="mixed">Смешанный (10% + 21%)</option>
+            <option value="10">Только 10% (Horeca)</option>
+            <option value="21">Только 21% (Общая)</option>
+          </select>
+        </div>
+      </div>
+
+      <div class="form-grid-2">
+        <div class="field-group">
+          <label class="field-label">Base 10% (€) / IVA 10% (€)</label>
+          <div style="display: flex; gap: 6px;">
+            <input id="doc-base-10" type="number" step="0.01" placeholder="Base 10" />
+            <input id="doc-iva-10" type="number" step="0.01" placeholder="IVA 10" />
+          </div>
+        </div>
+        <div class="field-group">
+          <label class="field-label">Base 21% (€) / IVA 21% (€)</label>
+          <div style="display: flex; gap: 6px;">
+            <input id="doc-base-21" type="number" step="0.01" placeholder="Base 21" />
+            <input id="doc-iva-21" type="number" step="0.01" placeholder="IVA 21" />
+          </div>
+        </div>
+      </div>
+
+      <div style="display: flex; justify-content: flex-end; gap: 8px; margin-top: 12px;">
+        <button type="button" class="btn btn-secondary" onclick="closeDocModal()">Отмена</button>
+        <button type="button" class="btn btn-primary" onclick="saveDocument()">Сохранить документ</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- MODAL: STAFF WEEKLY SCHEDULE -->
+  <div id="staff-modal" class="modal-backdrop" onclick="if(event.target===this) closeStaffModal()">
+    <div class="modal-box">
+      <div class="section-head">
+        <span id="staff-modal-title" class="section-title">Сотрудник и недельный график</span>
+        <button type="button" class="btn btn-secondary btn-sm" onclick="closeStaffModal()">✕</button>
+      </div>
+
+      <div class="form-grid-2">
+        <div class="field-group">
+          <label class="field-label">Имя</label>
+          <input id="st-name" type="text" placeholder="Например: Yarik" />
+        </div>
+        <div class="field-group">
+          <label class="field-label">Роль</label>
+          <input id="st-role" type="text" placeholder="Camarero / Barra" />
+        </div>
+      </div>
+
+      <div class="form-grid-2">
+        <div class="field-group">
+          <label class="field-label">Тип оплаты</label>
+          <select id="st-pay-type">
+            <option value="shift">За смену (€)</option>
+            <option value="hourly">Почасовая (€/ч)</option>
+          </select>
+        </div>
+        <div class="field-group">
+          <label class="field-label">Ставка (€) / Премия (€)</label>
+          <div style="display: flex; gap: 6px;">
+            <input id="st-rate" type="number" step="0.01" placeholder="Ставка" />
+            <input id="st-bonus" type="number" step="0.01" placeholder="Премия" />
+          </div>
+        </div>
+      </div>
+
+      <div class="field-group">
+        <label class="field-label">Режим расписания на неделю</label>
+        <select id="st-schedule-mode" onchange="toggleScheduleModeUI()">
+          <option value="uniform">Единое время по выбранным дням</option>
+          <option value="per_day">Разное время в разные дни (Пн–Вс)</option>
+        </select>
+      </div>
+
+      <div id="st-uniform-box" class="card" style="background: var(--surface-2); padding: 11px; margin-bottom: 11px; box-shadow: none;">
+        <div class="field-label">Быстрые шаблоны времени</div>
+        <div style="display: flex; flex-wrap: wrap; gap: 6px; margin-bottom: 8px;">
+          <button type="button" class="chip" onclick="setUniformTimes('08:00','16:00')">08:00–16:00 Утро</button>
+          <button type="button" class="chip" onclick="setUniformTimes('16:00','00:00')">16:00–00:00 Вечер</button>
+          <button type="button" class="chip" onclick="setUniformTimes('18:00','02:00')">18:00–02:00 Ночь</button>
+        </div>
+        <div class="form-grid-2">
+          <div>
+            <label class="field-label">Начало (с)</label>
+            <input id="st-start" type="time" value="16:00" />
+          </div>
+          <div>
+            <label class="field-label">Окончание (до)</label>
+            <input id="st-end" type="time" value="00:00" />
+          </div>
+        </div>
+        <div class="field-label" style="margin-top: 10px;">Рабочие дни недели</div>
+        <div id="st-days-picker" class="days-row"></div>
+      </div>
+
+      <div id="st-per-day-box" class="card hidden" style="background: var(--surface-2); padding: 11px; margin-bottom: 11px; box-shadow: none;">
+        <div class="muted small">Укажите время для нужных дней; пустые — выходной:</div>
+        <div id="st-per-day-rows" class="per-day-grid"></div>
+      </div>
+
+      <div style="display: flex; justify-content: flex-end; gap: 8px; margin-top: 12px;">
+        <button type="button" class="btn btn-secondary" onclick="closeStaffModal()">Отмена</button>
+        <button type="button" class="btn btn-primary" onclick="saveStaff()">Сохранить</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- MODAL: TODAY SHIFT ADJUST / CLOSE -->
+  <div id="today-shift-modal" class="modal-backdrop" onclick="if(event.target===this) closeTodayShiftModal()">
+    <div class="modal-box">
+      <div class="section-head">
+        <span id="today-shift-title" class="section-title">Смена сегодня</span>
+        <button type="button" class="btn btn-secondary btn-sm" onclick="closeTodayShiftModal()">✕</button>
+      </div>
+      <p class="muted small" style="margin-top: 0;">Изменения затронут только сегодняшнюю смену и не собьют постоянный недельный график.</p>
+
+      <div class="form-grid-2">
+        <div class="field-group">
+          <label class="field-label">Время начала сегодня</label>
+          <input id="ts-start" type="time" />
+        </div>
+        <div class="field-group">
+          <label class="field-label">Время окончания сегодня</label>
+          <input id="ts-end" type="time" />
+        </div>
+      </div>
+
+      <div class="field-group">
+        <label class="field-label">Премия за смену (€)</label>
+        <input id="ts-bonus" type="number" step="0.01" />
+      </div>
+
+      <div style="display: flex; flex-wrap: wrap; justify-content: space-between; gap: 8px; margin-top: 14px;">
+        <button type="button" class="btn btn-secondary" onclick="saveTodayOverrideOnly()">Только обновить время</button>
+        <button type="button" class="btn btn-green" onclick="closeTodayShiftAndLog()">Закрыть смену и начислить</button>
+      </div>
+    </div>
+  </div>
+
+  <script>
+    const STORAGE_KEY = 'pulse_state_v2';
+    const CLOUD_CFG_KEY = 'pulse_supabase_cfg_v1';
+    const DAYS_META = [
+      { idx: 1, short: 'Пн' },
+      { idx: 2, short: 'Вт' },
+      { idx: 3, short: 'Ср' },
+      { idx: 4, short: 'Чт' },
+      { idx: 5, short: 'Пт' },
+      { idx: 6, short: 'Сб' },
+      { idx: 0, short: 'Вс' }
+    ];
+
+    let cloudCfg = loadCloudCfg();
+    let state = loadState();
+    let onboardingRegime = 'autonomo';
+    let docFilter = 'all';
+    let editingStaffId = null;
+    let activeTodayStaffId = null;
+    let currentDocPhotoDataUrl = null;
+    let currentDocPhotoMime = 'image/jpeg';
+    let cloudPushTimer = null;
+
+    function loadCloudCfg() {
+      try {
+        const raw = localStorage.getItem(CLOUD_CFG_KEY);
+        const parsed = raw ? JSON.parse(raw) : {};
+        return {
+          venueId: parsed.venueId || window.PULSE_VENUE_ID || 'default-venue',
+          url: parsed.url || window.PULSE_SUPABASE_URL || '',
+          anonKey: parsed.anonKey || window.PULSE_SUPABASE_ANON_KEY || ''
+        };
+      } catch (e) {
+        return { venueId: 'default-venue', url: '', anonKey: '' };
+      }
+    }
+
+    function saveCloudCfg() {
+      localStorage.setItem(CLOUD_CFG_KEY, JSON.stringify(cloudCfg));
+    }
+
+    function hasSupabaseConfig() {
+      return Boolean(cloudCfg.url && cloudCfg.anonKey && cloudCfg.venueId);
+    }
+
+    function updateCloudConfig() {
+      cloudCfg.venueId = (document.getElementById('cfg-venue-id').value || '').trim() || 'default-venue';
+      cloudCfg.url = (document.getElementById('cfg-sb-url').value || '').trim().replace(/\/+$/, '');
+      cloudCfg.anonKey = (document.getElementById('cfg-sb-key').value || '').trim();
+      saveCloudCfg();
+      renderCloudPill();
+      showToast('Настройки облака сохранены');
+    }
+
+    function renderCloudPill() {
+      const pill = document.getElementById('cloud-sync-pill');
+      if (!pill) return;
+      if (hasSupabaseConfig()) {
+        pill.textContent = `Supabase • ${cloudCfg.venueId}`;
+        pill.className = 'pill green';
+      } else {
+        pill.textContent = 'Локально (localStorage)';
+        pill.className = 'pill';
+      }
+    }
+
+    async function pushToSupabase(notify = false) {
+      if (!hasSupabaseConfig()) {
+        if (notify) showToast('Укажите Supabase URL и Anon Key в настройках');
+        return;
+      }
+      try {
+        const endpoint = `${cloudCfg.url}/rest/v1/pulse_workspaces?on_conflict=venue_id`;
+        const res = await fetch(endpoint, {
+          method: 'POST',
+          headers: {
+            'Content-Type': 'application/json',
+            'apikey': cloudCfg.anonKey,
+            'Authorization': `Bearer ${cloudCfg.anonKey}`,
+            'Prefer': 'resolution=merge-duplicates,return=minimal'
+          },
+          body: JSON.stringify([{
+            venue_id: cloudCfg.venueId,
+            payload: state,
+            updated_at: new Date().toISOString()
+          }])
+        });
+        if (!res.ok) throw new Error(`HTTP ${res.status}`);
+        if (notify) showToast('История сохранена в Supabase');
+      } catch (err) {
+        if (notify) showToast(`Ошибка облака: ${err.message}`);
+      }
+    }
+
+    async function pullFromSupabase(notify = false) {
+      if (!hasSupabaseConfig()) {
+        if (notify) showToast('Сначала задайте Supabase URL и Anon Key');
+        return;
+      }
+      try {
+        const endpoint = `${cloudCfg.url}/rest/v1/pulse_workspaces?venue_id=eq.${encodeURIComponent(cloudCfg.venueId)}&select=payload`;
+        const res = await fetch(endpoint, {
+          headers: {
+            'apikey': cloudCfg.anonKey,
+            'Authorization': `Bearer ${cloudCfg.anonKey}`
+          }
+        });
+        if (!res.ok) throw new Error(`HTTP ${res.status}`);
+        const rows = await res.json();
+        if (Array.isArray(rows) && rows.length && rows[0].payload) {
+          state = {
+            ...createEmptyState(),
+            ...rows[0].payload,
+            bar: { ...createEmptyState().bar, ...(rows[0].payload.bar || {}) }
+          };
+          localStorage.setItem(STORAGE_KEY, JSON.stringify(state));
+          syncConfigInputs();
+          renderAll();
+          if (notify) showToast('История загружена из Supabase');
+        } else if (notify) {
+          showToast('В облаке пока нет записей для этого ID');
+        }
+      } catch (err) {
+        if (notify) showToast(`Ошибка загрузки: ${err.message}`);
+      }
+    }
+
+    function scheduleCloudSync() {
+      if (!hasSupabaseConfig()) return;
+      clearTimeout(cloudPushTimer);
+      cloudPushTimer = setTimeout(() => pushToSupabase(false), 600);
+    }
+
+    function getTodayISO() {
+      const now = new Date();
+      const y = now.getFullYear();
+      const m = String(now.getMonth() + 1).padStart(2, '0');
+      const d = String(now.getDate()).padStart(2, '0');
+      return `${y}-${m}-${d}`;
+    }
+
+    function getCurrentMonthISO() {
+      return getTodayISO().slice(0, 7);
+    }
+
+    function createEmptyState() {
+      const month = getCurrentMonthISO();
+      return {
+        onboarded: false,
+        selectedMonth: month,
+        bar: {
+          name: 'Bar El Puerto',
+          city: 'Alicante',
+          nif: '',
+          regime: 'autonomo',
+          tarifaPlana: false,
+          irpfReserve: true,
+          startingCash: 0,
+          startingBank: 0,
+          fixedMonthlyCosts: 0,
+          gestorEmail: ''
+        },
+        docs: [],
+        staff: [],
+        shiftLogs: [],
+        todayOverrides: {}
+      };
+    }
+
+    function createDemoState() {
+      const m = getCurrentMonthISO();
+      return {
+        onboarded: true,
+        selectedMonth: m,
+        bar: {
+          name: 'Bar El Puerto',
+          city: 'Alicante',
+          nif: 'B03987111',
+          regime: 'autonomo',
+          tarifaPlana: false,
+          irpfReserve: true,
+          startingCash: 600,
+          startingBank: 4000,
+          fixedMonthlyCosts: 1350,
+          gestorEmail: 'gestoria.alicante@ejemplo.es'
+        },
+        docs: [
+          {
+            id: 'd1',
+            type: 'z_report',
+            date: `${m}-02`,
+            vendor: 'Cierre Z — Caja & TPV',
+            nif: '',
+            docNumber: 'Z-002',
+            paymentMethod: 'banco',
+            status: 'paid',
+            dueDate: null,
+            vatMode: 'mixed',
+            base10: 760,
+            iva10: 76,
+            base21: 322.31,
+            iva21: 67.69,
+            total: 1226,
+            photoDataUrl: null
+          },
+          {
+            id: 'd2',
+            type: 'factura',
+            date: `${m}-03`,
+            vendor: 'Bodegas Levante SL',
+            nif: 'B03112233',
+            docNumber: 'FAC-418',
+            paymentMethod: 'banco',
+            status: 'deferred',
+            dueDate: `${m}-25`,
+            vatMode: 'mixed',
+            base10: 500,
+            iva10: 50,
+            base21: 408.76,
+            iva21: 85.84,
+            total: 1044.60,
+            photoDataUrl: null
+          },
+          {
+            id: 'd3',
+            type: 'ticket',
+            date: `${m}-04`,
+            vendor: 'Hielo & Limones Express',
+            nif: '',
+            docNumber: 'TK-89',
+            paymentMethod: 'efectivo',
+            status: 'paid',
+            dueDate: null,
+            vatMode: '10',
+            base10: 94.55,
+            iva10: 9.45,
+            base21: 0,
+            iva21: 0,
+            total: 104,
+            photoDataUrl: null
+          }
+        ],
+        staff: [
+          {
+            id: 's1',
+            name: 'Yarik',
+            role: 'Camarero / Barra',
+            payType: 'shift',
+            rate: 75,
+            bonus: 20,
+            scheduleMode: 'per_day',
+            defaultStart: '16:00',
+            defaultEnd: '00:00',
+            activeDays: [3, 4, 5, 6],
+            weeklySchedule: {
+              3: { start: '16:00', end: '23:30' },
+              4: { start: '16:00', end: '23:30' },
+              5: { start: '18:00', end: '02:00' },
+              6: { start: '18:00', end: '02:00' }
+            }
+          },
+          {
+            id: 's2',
+            name: 'Lucía',
+            role: 'Sala / Turno día',
+            payType: 'shift',
+            rate: 70,
+            bonus: 10,
+            scheduleMode: 'uniform',
+            defaultStart: '10:00',
+            defaultEnd: '17:00',
+            activeDays: [1, 2, 3, 4, 5],
+            weeklySchedule: {}
+          }
+        ],
+        shiftLogs: [],
+        todayOverrides: {}
+      };
+    }
+
+    function loadState() {
+      try {
+        const raw = localStorage.getItem(STORAGE_KEY) || localStorage.getItem('barpulse_state_v1');
+        if (!raw) return createEmptyState();
+        const parsed = JSON.parse(raw);
+        return { ...createEmptyState(), ...parsed, bar: { ...createEmptyState().bar, ...(parsed.bar || {}) } };
+      } catch (e) {
+        return createEmptyState();
+      }
+    }
+
+    function saveState() {
+      localStorage.setItem(STORAGE_KEY, JSON.stringify(state));
+      scheduleCloudSync();
+    }
+
+    function showToast(msg) {
+      const el = document.getElementById('toast');
+      el.textContent = msg;
+      el.classList.add('show');
+      clearTimeout(showToast._t);
+      showToast._t = setTimeout(() => el.classList.remove('show'), 2800);
+    }
+
+    function fmtEur(v, decimals = 2) {
+      const n = Number(v) || 0;
+      const sign = n < 0 ? '-' : '';
+      const fixed = Math.abs(n).toFixed(decimals);
+      const [intPart, decPart] = fixed.split('.');
+      const spacedInt = intPart.replace(/\B(?=(\d{3})+(?!\d))/g, ' ');
+      return decimals > 0 ? `${sign}€${spacedInt}.${decPart}` : `${sign}€${spacedInt}`;
+    }
+
+    function fmtSmartEur(v) {
+      const n = Number(v) || 0;
+      const isWhole = Math.abs(n - Math.round(n)) < 0.005;
+      return fmtEur(n, isWhole ? 0 : 2);
+    }
+
+    function selectOnboardingRegime(regime) {
+      onboardingRegime = regime;
+      document.getElementById('regime-autonomo').classList.toggle('selected', regime === 'autonomo');
+      document.getElementById('regime-sl').classList.toggle('selected', regime === 'sl');
+      document.getElementById('onb-autonomo-opts').classList.toggle('hidden', regime !== 'autonomo');
+    }
+
+    function goToOnboardingStep(step) {
+      [1, 2, 3].forEach(i => {
+        document.getElementById(`onb-step-${i}`).classList.toggle('hidden', i !== step);
+        document.getElementById(`dot-${i}`).classList.toggle('active', i <= step);
+      });
+    }
+
+    function finishOnboarding() {
+      const name = (document.getElementById('onb-name').value || '').trim() || 'Мой бар';
+      const city = (document.getElementById('onb-city').value || '').trim() || 'Alicante';
+      const nif = (document.getElementById('onb-nif').value || '').trim();
+      const startingCash = Number(document.getElementById('onb-cash').value) || 0;
+      const startingBank = Number(document.getElementById('onb-bank').value) || 0;
+      const fixedMonthlyCosts = Number(document.getElementById('onb-fixed').value) || 0;
+      const tarifaPlana = !!document.getElementById('onb-tarifa-plana').checked;
+      const irpfReserve = !!document.getElementById('onb-irpf-reserve').checked;
+      const gestorEmail = (document.getElementById('onb-gestor-email').value || '').trim();
+
+      state = {
+        ...createEmptyState(),
+        onboarded: true,
+        selectedMonth: getCurrentMonthISO(),
+        bar: {
+          name,
+          city,
+          nif,
+          regime: onboardingRegime,
+          tarifaPlana,
+          irpfReserve,
+          startingCash,
+          startingBank,
+          fixedMonthlyCosts,
+          gestorEmail
+        }
+      };
+      saveState();
+      enterMainApp();
+      showToast('Профиль заведения создан');
+    }
+
+    function loadDemoAndEnter() {
+      state = createDemoState();
+      saveState();
+      enterMainApp();
+      showToast('Загружены демо-данные бара');
+    }
+
+    function resetToOnboarding() {
+      if (!confirm('Сбросить все текущие данные и вернуться к опросу?')) return;
+      localStorage.removeItem(STORAGE_KEY);
+      localStorage.removeItem('barpulse_state_v1');
+      state = createEmptyState();
+      goToOnboardingStep(1);
+      document.getElementById('main-app').classList.add('hidden');
+      document.getElementById('onboarding-view').classList.remove('hidden');
+    }
+
+    function enterMainApp() {
+      document.getElementById('onboarding-view').classList.add('hidden');
+      document.getElementById('main-app').classList.remove('hidden');
+      document.getElementById('month-picker').value = state.selectedMonth || getCurrentMonthISO();
+      syncConfigInputs();
+      renderAll();
+    }
+
+    function syncConfigInputs() {
+      const b = state.bar;
+      document.getElementById('cfg-starting-cash').value = b.startingCash ?? 0;
+      document.getElementById('cfg-starting-bank').value = b.startingBank ?? 0;
+      document.getElementById('cfg-regime').value = b.regime || 'autonomo';
+      document.getElementById('cfg-fixed-costs').value = b.fixedMonthlyCosts ?? 0;
+      document.getElementById('cfg-tarifa-plana').checked = !!b.tarifaPlana;
+      document.getElementById('cfg-irpf-reserve').checked = b.irpfReserve !== false;
+      document.getElementById('gestor-email-input').value = b.gestorEmail || '';
+      document.getElementById('cfg-venue-id').value = cloudCfg.venueId || '';
+      document.getElementById('cfg-sb-url').value = cloudCfg.url || '';
+      document.getElementById('cfg-sb-key').value = cloudCfg.anonKey || '';
+      renderCloudPill();
+    }
+
+    function updateBarConfig() {
+      state.bar.startingCash = Number(document.getElementById('cfg-starting-cash').value) || 0;
+      state.bar.startingBank = Number(document.getElementById('cfg-starting-bank').value) || 0;
+      state.bar.regime = document.getElementById('cfg-regime').value;
+      state.bar.fixedMonthlyCosts = Number(document.getElementById('cfg-fixed-costs').value) || 0;
+      state.bar.tarifaPlana = !!document.getElementById('cfg-tarifa-plana').checked;
+      state.bar.irpfReserve = !!document.getElementById('cfg-irpf-reserve').checked;
+      saveState();
+      renderAll();
+      showToast('Настройки обновлены');
+    }
+
+    function saveGestorEmail() {
+      state.bar.gestorEmail = (document.getElementById('gestor-email-input').value || '').trim();
+      saveState();
+    }
+
+    function switchTab(tab, opts = {}) {
+      ['pulse', 'docs', 'staff', 'gestor'].forEach(t => {
+        document.getElementById(`tab-${t}`).classList.toggle('hidden', t !== tab);
+        document.getElementById(`nav-${t}`).classList.toggle('active', t === tab);
+      });
+      if (tab === 'docs' && opts.showNetBreakdown) {
+        toggleNetBreakdown(true);
+      }
+      renderAll();
+    }
+
+    function toggleNetBreakdown(show) {
+      document.getElementById('net-breakdown-banner').classList.toggle('hidden', !show);
+    }
+
+    function computeMetrics() {
+      const month =
+        document.getElementById('month-picker')?.value ||
+        state.selectedMonth ||
+        getCurrentMonthISO();
+      state.selectedMonth = month;
+
+      const monthDocs = state.docs.filter((d) => (d.date || '').startsWith(month));
+      const monthShifts = state.shiftLogs.filter((s) => (s.date || '').startsWith(month));
+
+      let incomeGross = 0;
+      let expenseGross = 0;
+      let ivaOut = 0;
+      let ivaFacturaIn = 0;
+      let unclaimedTicketIva = 0;
+      let deferredTotal = 0;
+
+      let cashFlow = 0;
+      let bankFlow = 0;
+
+      monthDocs.forEach((d) => {
+        const total = Number(d.total) || 0;
+        const i10 = Number(d.iva10) || 0;
+        const i21 = Number(d.iva21) || 0;
+        const docIva = i10 + i21;
+
+        if (d.type === 'z_report') {
+          incomeGross += total;
+          ivaOut += docIva;
+          if (d.status !== 'deferred') {
+            if (d.paymentMethod === 'efectivo') cashFlow += total;
+            else bankFlow += total;
+          }
+        } else {
+          expenseGross += total;
+          if (d.type === 'ticket') {
+            unclaimedTicketIva += docIva;
+          } else {
+            ivaFacturaIn += docIva;
+          }
+
+          if (d.status === 'deferred') {
+            deferredTotal += total;
+          } else {
+            if (d.paymentMethod === 'efectivo') cashFlow -= total;
+            else bankFlow -= total;
+          }
+        }
+      });
+
+      let staffPayTotal = 0;
+      let staffSsTotal = 0;
+      monthShifts.forEach((s) => {
+        const pay = (Number(s.baseWage) || 0) + (Number(s.bonus) || 0);
+        const ss = Number(s.ssCost) || 0;
+        staffPayTotal += pay;
+        staffSsTotal += ss;
+        bankFlow -= (pay + ss);
+      });
+
+      const fixedMonthlyCosts = Number(state.bar.fixedMonthlyCosts) || 0;
+      const startingCash = Number(state.bar.startingCash) || 0;
+      const startingBank = Number(state.bar.startingBank) || 0;
+      const startingTotal = startingCash + startingBank;
+
+      const currentCash = startingCash + cashFlow;
+      const currentBank = startingBank + bankFlow;
+
+      const totalExpensesAll = expenseGross + staffPayTotal + staffSsTotal + fixedMonthlyCosts;
+      const netPnl = incomeGross - totalExpensesAll;
+
+      const ivaBalance = ivaOut - ivaFacturaIn;
+      const ivaPayableReserve = Math.max(0, ivaBalance);
+
+      let retaEstimate = 0;
+      let irpfOrProfitTaxEstimate = 0;
+
+      if (state.bar.regime === 'sl') {
+        irpfOrProfitTaxEstimate = netPnl > 0 ? netPnl * 0.25 : 0;
+      } else {
+        retaEstimate = state.bar.tarifaPlana
+          ? 86
+          : Math.min(590, Math.max(225, netPnl > 0 ? netPnl * 0.25 : 225));
+        irpfOrProfitTaxEstimate =
+          state.bar.irpfReserve && netPnl > 0 ? netPnl * 0.20 : 0;
+      }
+
+      const retaOrTaxEstimate = retaEstimate + irpfOrProfitTaxEstimate;
+      const taxAndSocialReserve = ivaPayableReserve + retaOrTaxEstimate + staffSsTotal;
+      const unifiedBalance = startingTotal + netPnl - taxAndSocialReserve;
+
+      const [yStr, mStr] = month.split('-').map(Number);
+      const daysInMonth = yStr && mStr ? new Date(yStr, mStr, 0).getDate() : 30;
+      const breakEvenMonthly = fixedMonthlyCosts + staffPayTotal + staffSsTotal;
+      const breakEvenDaily = breakEvenMonthly / daysInMonth;
+      const breakEvenCoveragePct =
+        breakEvenMonthly > 0
+          ? Math.min(100, Math.round((incomeGross / breakEvenMonthly) * 100))
+          : 100;
+
+      return {
+        month,
+        monthDocs,
+        monthShifts,
+        incomeGross,
+        expenseGross,
+        fixedMonthlyCosts,
+        staffPayTotal,
+        staffSsTotal,
+        totalExpensesAll,
+        netPnl,
+        ivaOut,
+        ivaIn: ivaFacturaIn,
+        unclaimedTicketIva,
+        ivaBalance,
+        ivaPayableReserve,
+        retaEstimate,
+        irpfOrProfitTaxEstimate,
+        retaOrTaxEstimate,
+        taxAndSocialReserve,
+        deferredTotal,
+        currentCash,
+        currentBank,
+        startingTotal,
+        unifiedBalance,
+        breakEvenDaily,
+        breakEvenCoveragePct
+      };
+    }
+
+    function renderAll() {
+      const m = computeMetrics();
+      const b = state.bar;
+
+      document.getElementById('header-bar-name').textContent = b.name || 'Bar El Puerto';
+      const regPill = document.getElementById('header-regime-pill');
+      regPill.textContent = b.regime === 'sl' ? 'SL' : 'AUTÓNOMO';
+      document.getElementById('header-sub').textContent = `${b.city || 'Alicante'}${b.nif ? ' • NIF ' + b.nif : ''}`;
+
+      const netEl = document.getElementById('pulse-net-balance');
+      netEl.textContent = fmtSmartEur(m.unifiedBalance);
+      netEl.style.color = m.unifiedBalance >= 0 ? 'var(--green-bright)' : '#f87171';
+
+      const statusPill = document.getElementById('pulse-status-pill');
+      statusPill.textContent = m.unifiedBalance >= 0 ? 'После трат и налогов' : 'Дефицит после налогов';
+
+      document.getElementById('pulse-breakeven-line').innerHTML =
+        `Точка безубыточности: <b>${fmtSmartEur(m.breakEvenDaily)} / день</b> (${m.breakEvenCoveragePct}% покрыто)`;
+
+      document.getElementById('hero-start-val').textContent = fmtSmartEur(m.startingTotal);
+      document.getElementById('hero-pnl-val').textContent = fmtSmartEur(m.netPnl);
+      document.getElementById('hero-tax-val').textContent = `-${fmtSmartEur(m.taxAndSocialReserve)}`;
+
+      const pnlEl = document.getElementById('pulse-net-pnl');
+      pnlEl.textContent = fmtSmartEur(m.netPnl);
+      pnlEl.style.color = m.netPnl >= 0 ? 'var(--green)' : 'var(--red)';
+
+      document.getElementById('pulse-pnl-sub').innerHTML =
+        `Z: <b style="color: var(--green);">${fmtSmartEur(m.incomeGross)}</b> · Траты: <b style="color: var(--red);">${fmtSmartEur(m.totalExpensesAll)}</b>`;
+
+      document.getElementById('pulse-cash').textContent = fmtSmartEur(m.currentCash);
+      document.getElementById('pulse-bank').textContent = fmtSmartEur(m.currentBank);
+      document.getElementById('pulse-deferred').textContent = fmtSmartEur(m.deferredTotal);
+
+      document.getElementById('pulse-tax-reserve').textContent = fmtSmartEur(m.taxAndSocialReserve);
+      document.getElementById('pulse-tax-model-sub').textContent =
+        b.regime === 'sl'
+          ? 'Модель SL · Налог на прибыль + SS + IVA'
+          : 'Модель Autónomo · Авто-RETA + IRPF + IVA';
+
+      document.getElementById('tax-row-reta').textContent = fmtSmartEur(m.retaEstimate);
+      document.getElementById('tax-row-irpf-label').textContent =
+        b.regime === 'sl' ? 'Налог на прибыль SL (25%):' : 'Резерв IRPF (Modelo 130):';
+      document.getElementById('tax-row-irpf').textContent = fmtSmartEur(m.irpfOrProfitTaxEstimate);
+      document.getElementById('tax-row-ss').textContent = fmtSmartEur(m.staffSsTotal);
+      document.getElementById('tax-row-iva').textContent = fmtSmartEur(m.ivaBalance);
+
+      document.getElementById('pulse-unclaimed-ticket-iva').textContent = fmtEur(m.unclaimedTicketIva, 2);
+
+      document.getElementById('net-breakdown-content').innerHTML = `
+        <div>• Выручка (Cierre Z): <b>${fmtEur(m.incomeGross)}</b></div>
+        <div>• Фактуры и чеки расходов: <b>-${fmtEur(m.expenseGross)}</b></div>
+        <div>• Постоянные расходы за месяц: <b>-${fmtEur(m.fixedMonthlyCosts)}</b></div>
+        <div>• Закрытые смены (оплата + премии): <b>-${fmtEur(m.staffPayTotal)}</b></div>
+        <div>• Seguridad Social (~32% от базы): <b>-${fmtEur(m.staffSsTotal)}</b></div>
+        <div style="margin-top: 6px; padding-top: 6px; border-top: 1px solid var(--border);">
+          Итого за период: <b style="color:${m.netPnl >= 0 ? 'var(--green)' : 'var(--red)'}">${fmtEur(m.netPnl)}</b>
+        </div>
+      `;
+
+      renderRecentDocs(m.monthDocs);
+      renderDocsTab(m);
+      renderStaffTab(m);
+      renderGestorTab(m);
+      saveState();
+    }
+
+    function docTypeBadge(d) {
+      if (d.type === 'z_report') return '<span class="pill green">Cierre Z</span>';
+      if (d.type === 'factura') return '<span class="pill blue">Factura</span>';
+      return '<span class="pill">Ticket</span>';
+    }
+
+    function renderRecentDocs(docs) {
+      const wrap = document.getElementById('pulse-recent-docs');
+      if (!docs.length) {
+        wrap.innerHTML = '<div class="muted small">За выбранный месяц документов пока нет. Нажмите «+ Документ» или загрузите фото.</div>';
+        return;
+      }
+      wrap.innerHTML = docs.slice().reverse().slice(0, 4).map(d => `
+        <div class="doc-item">
+          <div class="doc-top">
+            <div>
+              <div style="display:flex; align-items:center; gap:6px; flex-wrap:wrap;">
+                ${docTypeBadge(d)}
+                <span style="font-weight:700; font-size:14px;">${escapeHtml(d.vendor || 'Без названия')}</span>
+                ${d.status === 'deferred' ? '<span class="pill amber">Отсрочка</span>' : ''}
+              </div>
+              <div class="muted small" style="margin-top:3px;">
+                ${d.date || ''} • ${d.paymentMethod === 'efectivo' ? 'Касса' : 'Банк'}${d.nif ? ' • NIF ' + escapeHtml(d.nif) : ''}
+              </div>
+            </div>
+            <div class="doc-amount" style="color:${d.type === 'z_report' ? 'var(--green)' : 'var(--text)'}">
+              ${d.type === 'z_report' ? '+' : '-'}${fmtEur(d.total)}
+            </div>
+          </div>
+        </div>
+      `).join('');
+    }
+
+    function setDocFilter(filter, btn) {
+      docFilter = filter;
+      document.querySelectorAll('#tab-docs .chip').forEach(c => c.classList.remove('active'));
+      if (btn) btn.classList.add('active');
+      renderAll();
+    }
+
+    function renderDocsTab(m) {
+      document.getElementById('docs-iva-out').textContent = fmtEur(m.ivaOut);
+      document.getElementById('docs-iva-in').textContent = fmtEur(m.ivaIn);
+      const balEl = document.getElementById('docs-iva-balance');
+      balEl.textContent = fmtEur(m.ivaBalance);
+      balEl.style.color = m.ivaBalance >= 0 ? 'var(--amber)' : 'var(--green)';
+
+      let list = m.monthDocs.slice().reverse();
+      if (docFilter !== 'all') {
+        if (docFilter === 'deferred') list = list.filter(d => d.status === 'deferred');
+        else list = list.filter(d => d.type === docFilter);
+      }
+
+      const wrap = document.getElementById('docs-list');
+      if (!list.length) {
+        wrap.innerHTML = '<div class="muted small">Нет документов по выбранному фильтру.</div>';
+        return;
+      }
+
+      wrap.innerHTML = list.map(d => {
+        const ivaSum = (Number(d.iva10) || 0) + (Number(d.iva21) || 0);
+        return `
+          <div class="doc-item">
+            <div class="doc-top">
+              <div>
+                <div style="display:flex; align-items:center; gap:6px; flex-wrap:wrap;">
+                  ${docTypeBadge(d)}
+                  <span style="font-weight:700; font-size:14px;">${escapeHtml(d.vendor || 'Документ')}</span>
+                  ${d.status === 'deferred' ? `<span class="pill amber">Отсрочка${d.dueDate ? ' до ' + d.dueDate : ''}</span>` : ''}
+                  ${d.photoDataUrl ? '<span class="pill blue">Фото</span>' : ''}
+                </div>
+                <div class="muted small" style="margin-top:4px;">
+                  ${d.date || ''} • ${d.paymentMethod === 'efectivo' ? 'Наличные' : 'Банк'} • IVA: ${fmtEur(ivaSum)}
+                  ${d.nif ? ' • NIF: ' + escapeHtml(d.nif) : ''}
+                </div>
+              </div>
+              <div class="doc-amount" style="color:${d.type === 'z_report' ? 'var(--green)' : 'var(--text)'}">
+                ${d.type === 'z_report' ? '+' : '-'}${fmtEur(d.total)}
+              </div>
+            </div>
+            <div style="display:flex; gap:8px; justify-content:flex-end;">
+              ${d.status === 'deferred' ? `<button type="button" class="btn btn-green btn-sm" onclick="markDocPaid('${d.id}')">Отметить оплаченной</button>` : ''}
+              <button type="button" class="btn btn-danger-soft btn-sm" onclick="deleteDoc('${d.id}')">Удалить</button>
+            </div>
+          </div>
+        `;
+      }).join('');
+    }
+
+    function markDocPaid(id) {
+      const doc = state.docs.find(d => d.id === id);
+      if (!doc) return;
+      doc.status = 'paid';
+      saveState();
+      renderAll();
+      showToast('Отсрочка отмечена как оплаченная');
+    }
+
+    function deleteDoc(id) {
+      state.docs = state.docs.filter(d => d.id !== id);
+      saveState();
+      renderAll();
+      showToast('Документ удалён');
+    }
+
+    function openDocModal(presetType) {
+      currentDocPhotoDataUrl = null;
+      currentDocPhotoMime = 'image/jpeg';
+      document.getElementById('doc-photo-input').value = '';
+      document.getElementById('doc-photo-preview').classList.add('hidden');
+      document.getElementById('doc-ocr-status').textContent = 'Можно выбрать фото или заполнить вручную.';
+
+      const typeVal = presetType === 'auto' ? 'factura' : presetType;
+      document.getElementById('doc-type').value = typeVal;
+      document.getElementById('doc-date').value = getTodayISO();
+      document.getElementById('doc-vendor').value = '';
+      document.getElementById('doc-nif').value = '';
+      document.getElementById('doc-number').value = '';
+      document.getElementById('doc-payment-method').value = 'banco';
+      document.getElementById('doc-is-deferred').checked = false;
+      document.getElementById('doc-due-date').value = '';
+      document.getElementById('doc-total').value = '';
+      document.getElementById('doc-vat-mode').value = typeVal === 'z_report' ? 'mixed' : '10';
+      document.getElementById('doc-base-10').value = '';
+      document.getElementById('doc-iva-10').value = '';
+      document.getElementById('doc-base-21').value = '';
+      document.getElementById('doc-iva-21').value = '';
+
+      onDocTypeChange();
+      toggleDueDateInput();
+      document.getElementById('doc-modal').classList.add('open');
+    }
+
+    function closeDocModal() {
+      document.getElementById('doc-modal').classList.remove('open');
+    }
+
+    function onDocTypeChange() {
+      const t = document.getElementById('doc-type').value;
+      document.getElementById('doc-deferred-box').classList.toggle('hidden', t === 'z_report');
+      if (t === 'z_report') {
+        document.getElementById('doc-is-deferred').checked = false;
+        toggleDueDateInput();
+      }
+    }
+
+    function toggleDueDateInput() {
+      const checked = document.getElementById('doc-is-deferred').checked;
+      document.getElementById('doc-due-date-wrap').classList.toggle('hidden', !checked);
+      if (checked && !document.getElementById('doc-due-date').value) {
+        addDaysToDocDate(30);
+      }
+    }
+
+    function addDaysToDocDate(days) {
+      const baseStr = document.getElementById('doc-date').value || getTodayISO();
+      const dt = new Date(baseStr + 'T12:00:00');
+      dt.setDate(dt.getDate() + days);
+      const y = dt.getFullYear();
+      const m = String(dt.getMonth() + 1).padStart(2, '0');
+      const d = String(dt.getDate()).padStart(2, '0');
+      document.getElementById('doc-due-date').value = `${y}-${m}-${d}`;
+    }
+
+    function recalcFromTotalIfEmpty() {
+      const total = Number(document.getElementById('doc-total').value) || 0;
+      const mode = document.getElementById('doc-vat-mode').value;
+      if (mode === '10') {
+        const base = total / 1.10;
+        document.getElementById('doc-base-10').value = base.toFixed(2);
+        document.getElementById('doc-iva-10').value = (total - base).toFixed(2);
+        document.getElementById('doc-base-21').value = '0.00';
+        document.getElementById('doc-iva-21').value = '0.00';
+      } else if (mode === '21') {
+        const base = total / 1.21;
+        document.getElementById('doc-base-21').value = base.toFixed(2);
+        document.getElementById('doc-iva-21').value = (total - base).toFixed(2);
+        document.getElementById('doc-base-10').value = '0.00';
+        document.getElementById('doc-iva-10').value = '0.00';
+      }
+    }
+
+    function applyPresetVatIfNeeded() {
+      recalcFromTotalIfEmpty();
+    }
+
+    function compressImageFile(file, maxDim = 1500, quality = 0.78) {
+      return new Promise((resolve, reject) => {
+        const reader = new FileReader();
+        reader.onload = () => {
+          const img = new Image();
+          img.onload = () => {
+            let { width, height } = img;
+            if (width > maxDim || height > maxDim) {
+              if (width >= height) {
+                height = Math.round((height * maxDim) / width);
+                width = maxDim;
+              } else {
+                width = Math.round((width * maxDim) / height);
+                height = maxDim;
+              }
+            }
+            const canvas = document.createElement('canvas');
+            canvas.width = width;
+            canvas.height = height;
+            const ctx = canvas.getContext('2d');
+            ctx.drawImage(img, 0, 0, width, height);
+            const dataUrl = canvas.toDataURL('image/jpeg', quality);
+            resolve({ dataUrl, mimeType: 'image/jpeg' });
+          };
+          img.onerror = reject;
+          img.src = reader.result;
+        };
+        reader.onerror = reject;
+        reader.readAsDataURL(file);
+      });
+    }
+
+    async function handleDocPhotoChange(event) {
+      const file = event.target.files && event.target.files[0];
+      if (!file) return;
+
+      const statusEl = document.getElementById('doc-ocr-status');
+      const previewEl = document.getElementById('doc-photo-preview');
+      statusEl.textContent = 'Сжимаем фото и отправляем на распознавание...';
+
+      try {
+        const compressed = await compressImageFile(file, 1500, 0.78);
+        currentDocPhotoDataUrl = compressed.dataUrl;
+        currentDocPhotoMime = compressed.mimeType;
+        previewEl.src = currentDocPhotoDataUrl;
+        previewEl.classList.remove('hidden');
+
+        const hintType = document.getElementById('doc-type').value;
+        const res = await fetch('/api/parse-document', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({
+            imageBase64: currentDocPhotoDataUrl,
+            mimeType: currentDocPhotoMime,
+            hintType
+          })
+        });
+
+        const data = await res.json();
+        if (!res.ok || !data.ok || !data.parsed) {
+          throw new Error(data.error || 'Не удалось распознать документ');
+        }
+
+        const p = data.parsed;
+        if (p.doc_type) document.getElementById('doc-type').value = p.doc_type;
+        if (p.doc_date) document.getElementById('doc-date').value = p.doc_date;
+        if (p.vendor_or_desc) document.getElementById('doc-vendor').value = p.vendor_or_desc;
+        if (p.nif_vendor) document.getElementById('doc-nif').value = p.nif_vendor;
+        if (p.doc_number) document.getElementById('doc-number').value = p.doc_number;
+        if (p.payment_method) document.getElementById('doc-payment-method').value = p.payment_method;
+
+        if (p.is_deferred) {
+          document.getElementById('doc-is-deferred').checked = true;
+          toggleDueDateInput();
+          if (p.due_date) document.getElementById('doc-due-date').value = p.due_date;
+        }
+
+        if (typeof p.total === 'number' && p.total > 0) {
+          document.getElementById('doc-total').value = Number(p.total).toFixed(2);
+        }
+        document.getElementById('doc-base-10').value = Number(p.base_10 || 0).toFixed(2);
+        document.getElementById('doc-iva-10').value = Number(p.iva_10 || 0).toFixed(2);
+        document.getElementById('doc-base-21').value = Number(p.base_21 || 0).toFixed(2);
+        document.getElementById('doc-iva-21').value = Number(p.iva_21 || 0).toFixed(2);
+
+        onDocTypeChange();
+        statusEl.textContent = 'Поля заполнены по фото — проверьте суммы и нажмите «Сохранить документ».';
+        showToast('Документ распознан');
+      } catch (err) {
+        statusEl.textContent = `Распознавание не сработало (${err.message}). Заполните поля вручную.`;
+      }
+    }
+
+    function saveDocument() {
+      const type = document.getElementById('doc-type').value;
+      const date = document.getElementById('doc-date').value || getTodayISO();
+      const vendor = (document.getElementById('doc-vendor').value || '').trim() || (type === 'z_report' ? 'Cierre Z' : 'Расход');
+      const nif = (document.getElementById('doc-nif').value || '').trim();
+      const docNumber = (document.getElementById('doc-number').value || '').trim();
+      const paymentMethod = document.getElementById('doc-payment-method').value;
+      const isDeferred = type !== 'z_report' && !!document.getElementById('doc-is-deferred').checked;
+      const dueDate = isDeferred ? (document.getElementById('doc-due-date').value || null) : null;
+
+      const base10 = Number(document.getElementById('doc-base-10').value) || 0;
+      const iva10 = Number(document.getElementById('doc-iva-10').value) || 0;
+      const base21 = Number(document.getElementById('doc-base-21').value) || 0;
+      const iva21 = Number(document.getElementById('doc-iva-21').value) || 0;
+
+      let total = Number(document.getElementById('doc-total').value) || 0;
+      if (total <= 0) {
+        total = base10 + iva10 + base21 + iva21;
+      }
+
+      if (total <= 0) {
+        showToast('Укажите сумму документа');
+        return;
+      }
+
+      state.docs.push({
+        id: 'doc_' + Date.now() + '_' + Math.random().toString(36).slice(2, 6),
+        type,
+        date,
+        vendor,
+        nif,
+        docNumber,
+        paymentMethod,
+        status: isDeferred ? 'deferred' : 'paid',
+        dueDate,
+        vatMode: document.getElementById('doc-vat-mode').value,
+        base10,
+        iva10,
+        base21,
+        iva21,
+        total,
+        photoDataUrl: currentDocPhotoDataUrl
+      });
+
+      const docMonth = date.slice(0, 7);
+      if (docMonth) {
+        state.selectedMonth = docMonth;
+        document.getElementById('month-picker').value = docMonth;
+      }
+
+      saveState();
+      closeDocModal();
+      renderAll();
+      showToast('Документ сохранён');
+    }
+
+    function calcShiftHours(startStr, endStr) {
+      if (!startStr || !endStr) return 8;
+      const [sh, sm] = startStr.split(':').map(Number);
+      const [eh, em] = endStr.split(':').map(Number);
+      if ([sh, sm, eh, em].some(Number.isNaN)) return 8;
+      let startMin = sh * 60 + sm;
+      let endMin = eh * 60 + em;
+      if (endMin <= startMin) endMin += 24 * 60;
+      return Math.max(0.5, Number(((endMin - startMin) / 60).toFixed(2)));
+    }
+
+    function getStaffShiftForDate(staffMember, isoDate) {
+      const ov = state.todayOverrides && state.todayOverrides[isoDate] && state.todayOverrides[isoDate][staffMember.id];
+      if (ov) {
+        return {
+          working: true,
+          start: ov.start,
+          end: ov.end,
+          bonus: ov.bonus !== undefined ? ov.bonus : (Number(staffMember.bonus) || 0),
+          hours: calcShiftHours(ov.start, ov.end)
+        };
+      }
+
+      const dayIdx = new Date(isoDate + 'T12:00:00').getDay();
+      if (staffMember.scheduleMode === 'per_day') {
+        const slot = staffMember.weeklySchedule && staffMember.weeklySchedule[dayIdx];
+        if (!slot || !slot.start || !slot.end) {
+          return { working: false, start: '', end: '', bonus: Number(staffMember.bonus) || 0, hours: 0 };
+        }
+        return {
+          working: true,
+          start: slot.start,
+          end: slot.end,
+          bonus: Number(staffMember.bonus) || 0,
+          hours: calcShiftHours(slot.start, slot.end)
+        };
+      }
+
+      const activeDays = Array.isArray(staffMember.activeDays) ? staffMember.activeDays : [1, 2, 3, 4, 5, 6];
+      if (!activeDays.includes(dayIdx)) {
+        return { working: false, start: '', end: '', bonus: Number(staffMember.bonus) || 0, hours: 0 };
+      }
+
+      const start = staffMember.defaultStart || '16:00';
+      const end = staffMember.defaultEnd || '00:00';
+      return {
+        working: true,
+        start,
+        end,
+        bonus: Number(staffMember.bonus) || 0,
+        hours: calcShiftHours(start, end)
+      };
+    }
+
+    function formatWeeklySummary(s) {
+      if (s.scheduleMode === 'per_day') {
+        const parts = DAYS_META
+          .filter(d => s.weeklySchedule && s.weeklySchedule[d.idx] && s.weeklySchedule[d.idx].start && s.weeklySchedule[d.idx].end)
+          .map(d => `${d.short} ${s.weeklySchedule[d.idx].start}–${s.weeklySchedule[d.idx].end}`);
+        return parts.length ? parts.join(' • ') : 'График по дням не задан';
+      }
+      const days = (s.activeDays || []).map(idx => {
+        const found = DAYS_META.find(d => d.idx === idx);
+        return found ? found.short : '';
+      }).filter(Boolean).join(', ');
+      return `${days || 'Без дней'} • ${s.defaultStart || '16:00'}–${s.defaultEnd || '00:00'}`;
+    }
+
+    function renderStaffTab(m) {
+      const today = getTodayISO();
+      let todayCount = 0;
+
+      const wrap = document.getElementById('staff-list');
+      if (!state.staff.length) {
+        wrap.innerHTML = '<div class="muted small">Добавьте сотрудников, чтобы задать недельный график смен.</div>';
+      } else {
+        wrap.innerHTML = state.staff.map(s => {
+          const todayInfo = getStaffShiftForDate(s, today);
+          if (todayInfo.working) todayCount++;
+          const alreadyClosedToday = state.shiftLogs.some(l => l.staffId === s.id && l.date === today);
+
+          return `
+            <div class="staff-card">
+              <div class="doc-top">
+                <div>
+                  <div style="display:flex; align-items:center; gap:6px; flex-wrap:wrap;">
+                    <span style="font-weight:700; font-size:15px;">${escapeHtml(s.name)}</span>
+                    <span class="pill">${escapeHtml(s.role || 'Сотрудник')}</span>
+                    ${todayInfo.working
+                      ? `<span class="pill green">Сегодня ${todayInfo.start}–${todayInfo.end} (${todayInfo.hours} ч.)</span>`
+                      : '<span class="pill">Сегодня выходной</span>'}
+                    ${alreadyClosedToday ? '<span class="pill blue">Закрыта</span>' : ''}
+                  </div>
+                  <div class="muted small" style="margin-top:4px;">
+                    Неделя: ${escapeHtml(formatWeeklySummary(s))}
+                  </div>
+                  <div class="muted small" style="margin-top:2px;">
+                    Оплата: ${s.payType === 'hourly' ? fmtEur(s.rate) + '/ч' : fmtEur(s.rate) + '/смена'} • Премия: ${fmtEur(s.bonus || 0)}
+                  </div>
+                </div>
+              </div>
+              <div style="display:flex; flex-wrap:wrap; gap:6px; justify-content:flex-end;">
+                ${todayInfo.working && !alreadyClosedToday
+                  ? `<button type="button" class="btn btn-green btn-sm" onclick="openTodayShiftModal('${s.id}')">Время сегодня / Закрыть</button>`
+                  : ''}
+                <button type="button" class="btn btn-secondary btn-sm" onclick="openStaffModal('${s.id}')">График</button>
+                <button type="button" class="btn btn-danger-soft btn-sm" onclick="deleteStaff('${s.id}')">Удалить</button>
+              </div>
+            </div>
+          `;
+        }).join('');
+      }
+
+      document.getElementById('staff-today-count').textContent = `${todayCount} чел.`;
+      document.getElementById('staff-closed-pay').textContent = fmtEur(m.staffPayTotal);
+      document.getElementById('staff-closed-ss').textContent = fmtEur(m.staffSsTotal);
+      document.getElementById('shifts-count-pill').textContent = `${m.monthShifts.length} смен`;
+
+      const logWrap = document.getElementById('shifts-log-list');
+      if (!m.monthShifts.length) {
+        logWrap.innerHTML = '<div class="muted small">Закрытых смен за этот период пока нет.</div>';
+      } else {
+        logWrap.innerHTML = m.monthShifts.slice().reverse().map(l => `
+          <div class="doc-item">
+            <div class="doc-top">
+              <div>
+                <div style="font-weight:700; font-size:13px;">${escapeHtml(l.staffName)} • ${l.date}</div>
+                <div class="muted small">${l.start || ''}–${l.end || ''} (${l.hours} ч.) • Оплата ${fmtEur(l.baseWage)} + премия ${fmtEur(l.bonus)} • SS ${fmtEur(l.ssCost)}</div>
+              </div>
+              <div class="doc-amount">${fmtEur((Number(l.baseWage) || 0) + (Number(l.bonus) || 0))}</div>
+            </div>
+          </div>
+        `).join('');
+      }
+    }
+
+    function openStaffModal(staffId) {
+      editingStaffId = staffId || null;
+      const existing = staffId ? state.staff.find(x => x.id === staffId) : null;
+
+      document.getElementById('staff-modal-title').textContent = existing ? 'Редактировать график' : 'Новый сотрудник';
+      document.getElementById('st-name').value = existing ? existing.name : '';
+      document.getElementById('st-role').value = existing ? existing.role : 'Camarero / Barra';
+      document.getElementById('st-pay-type').value = existing ? existing.payType : 'shift';
+      document.getElementById('st-rate').value = existing ? existing.rate : '75';
+      document.getElementById('st-bonus').value = existing ? (existing.bonus || 0) : '0';
+      document.getElementById('st-schedule-mode').value = existing ? (existing.scheduleMode || 'uniform') : 'uniform';
+      document.getElementById('st-start').value = existing ? (existing.defaultStart || '16:00') : '16:00';
+      document.getElementById('st-end').value = existing ? (existing.defaultEnd || '00:00') : '00:00';
+
+      const activeDays = existing && Array.isArray(existing.activeDays) ? existing.activeDays : [1, 2, 3, 4, 5, 6];
+      const daysPicker = document.getElementById('st-days-picker');
+      daysPicker.innerHTML = DAYS_META.map(d => `
+        <button type="button" class="day-btn ${activeDays.includes(d.idx) ? 'active' : ''}" data-day="${d.idx}" onclick="this.classList.toggle('active')">
+          ${d.short}
+        </button>
+      `).join('');
+
+      const perDayWrap = document.getElementById('st-per-day-rows');
+      const ws = (existing && existing.weeklySchedule) || {};
+      perDayWrap.innerHTML = DAYS_META.map(d => {
+        const slot = ws[d.idx] || {};
+        return `
+          <div class="per-day-row">
+            <span style="font-weight:700; font-size:12px;">${d.short}</span>
+            <input type="time" data-pd-start="${d.idx}" value="${slot.start || ''}" />
+            <input type="time" data-pd-end="${d.idx}" value="${slot.end || ''}" />
+            <button type="button" class="btn btn-secondary btn-sm" onclick="clearPerDay(${d.idx})">✕</button>
+          </div>
+        `;
+      }).join('');
+
+      toggleScheduleModeUI();
+      document.getElementById('staff-modal').classList.add('open');
+    }
+
+    function clearPerDay(idx) {
+      const s = document.querySelector(`[data-pd-start="${idx}"]`);
+      const e = document.querySelector(`[data-pd-end="${idx}"]`);
+      if (s) s.value = '';
+      if (e) e.value = '';
+    }
+
+    function closeStaffModal() {
+      document.getElementById('staff-modal').classList.remove('open');
+    }
+
+    function toggleScheduleModeUI() {
+      const mode = document.getElementById('st-schedule-mode').value;
+      document.getElementById('st-uniform-box').classList.toggle('hidden', mode !== 'uniform');
+      document.getElementById('st-per-day-box').classList.toggle('hidden', mode !== 'per_day');
+    }
+
+    function setUniformTimes(start, end) {
+      document.getElementById('st-start').value = start;
+      document.getElementById('st-end').value = end;
+    }
+
+    function saveStaff() {
+      const name = (document.getElementById('st-name').value || '').trim();
+      if (!name) {
+        showToast('Введите имя сотрудника');
+        return;
+      }
+      const role = (document.getElementById('st-role').value || '').trim() || 'Сотрудник';
+      const payType = document.getElementById('st-pay-type').value;
+      const rate = Number(document.getElementById('st-rate').value) || 0;
+      const bonus = Number(document.getElementById('st-bonus').value) || 0;
+      const scheduleMode = document.getElementById('st-schedule-mode').value;
+      const defaultStart = document.getElementById('st-start').value || '16:00';
+      const defaultEnd = document.getElementById('st-end').value || '00:00';
+
+      const activeDays = Array.from(document.querySelectorAll('#st-days-picker .day-btn.active'))
+        .map(btn => Number(btn.getAttribute('data-day')));
+
+      const weeklySchedule = {};
+      DAYS_META.forEach(d => {
+        const sVal = document.querySelector(`[data-pd-start="${d.idx}"]`)?.value || '';
+        const eVal = document.querySelector(`[data-pd-end="${d.idx}"]`)?.value || '';
+        if (sVal && eVal) {
+          weeklySchedule[d.idx] = { start: sVal, end: eVal };
+        }
+      });
+
+      if (editingStaffId) {
+        const idx = state.staff.findIndex(x => x.id === editingStaffId);
+        if (idx !== -1) {
+          state.staff[idx] = {
+            ...state.staff[idx],
+            name,
+            role,
+            payType,
+            rate,
+            bonus,
+            scheduleMode,
+            defaultStart,
+            defaultEnd,
+            activeDays,
+            weeklySchedule
+          };
+        }
+      } else {
+        state.staff.push({
+          id: 'st_' + Date.now() + '_' + Math.random().toString(36).slice(2, 6),
+          name,
+          role,
+          payType,
+          rate,
+          bonus,
+          scheduleMode,
+          defaultStart,
+          defaultEnd,
+          activeDays,
+          weeklySchedule
+        });
+      }
+
+      saveState();
+      closeStaffModal();
+      renderAll();
+      showToast('График сотрудника сохранён');
+    }
+
+    function deleteStaff(id) {
+      state.staff = state.staff.filter(s => s.id !== id);
+      saveState();
+      renderAll();
+      showToast('Сотрудник удалён');
+    }
+
+    function openTodayShiftModal(staffId) {
+      const s = state.staff.find(x => x.id === staffId);
+      if (!s) return;
+      activeTodayStaffId = staffId;
+      const today = getTodayISO();
+      const info = getStaffShiftForDate(s, today);
+
+      document.getElementById('today-shift-title').textContent = `${s.name} • Смена сегодня (${today})`;
+      document.getElementById('ts-start').value = info.start || '16:00';
+      document.getElementById('ts-end').value = info.end || '00:00';
+      document.getElementById('ts-bonus').value = info.bonus ?? 0;
+      document.getElementById('today-shift-modal').classList.add('open');
+    }
+
+    function closeTodayShiftModal() {
+      document.getElementById('today-shift-modal').classList.remove('open');
+      activeTodayStaffId = null;
+    }
+
+    function saveTodayOverrideOnly() {
+      if (!activeTodayStaffId) return;
+      const today = getTodayISO();
+      const start = document.getElementById('ts-start').value || '16:00';
+      const end = document.getElementById('ts-end').value || '00:00';
+      const bonus = Number(document.getElementById('ts-bonus').value) || 0;
+
+      if (!state.todayOverrides[today]) state.todayOverrides[today] = {};
+      state.todayOverrides[today][activeTodayStaffId] = { start, end, bonus };
+      saveState();
+      closeTodayShiftModal();
+      renderAll();
+      showToast('Время на сегодня обновлено');
+    }
+
+    function closeTodayShiftAndLog() {
+      if (!activeTodayStaffId) return;
+      const s = state.staff.find(x => x.id === activeTodayStaffId);
+      if (!s) return;
+
+      const today = getTodayISO();
+      const start = document.getElementById('ts-start').value || '16:00';
+      const end = document.getElementById('ts-end').value || '00:00';
+      const bonus = Number(document.getElementById('ts-bonus').value) || 0;
+      const hours = calcShiftHours(start, end);
+
+      const baseWage = s.payType === 'hourly' ? Number((hours * (Number(s.rate) || 0)).toFixed(2)) : (Number(s.rate) || 0);
+      const ssCost = Number((baseWage * 0.32).toFixed(2));
+
+      state.shiftLogs.push({
+        id: 'sh_' + Date.now(),
+        staffId: s.id,
+        staffName: s.name,
+        date: today,
+        start,
+        end,
+        hours,
+        baseWage,
+        bonus,
+        ssCost
+      });
+
+      saveState();
+      closeTodayShiftModal();
+      renderAll();
+      showToast(`Смена ${s.name} закрыта (${fmtEur(baseWage + bonus)} + SS ${fmtEur(ssCost)})`);
+    }
+
+    function renderGestorTab(m) {
+      document.getElementById('gestor-month-pill').textContent = m.month;
+      const photoCount = m.monthDocs.filter(d => !!d.photoDataUrl).length;
+      document.getElementById('gestor-summary-box').innerHTML = `
+        <div style="font-weight:700; margin-bottom:4px;">Готово к выгрузке за ${m.month}:</div>
+        <div class="muted small">• Документов в реестре: <b>${m.monthDocs.length}</b> (с прикреплёнными фото: <b>${photoCount}</b>)</div>
+        <div class="muted small">• Сальдо IVA (Z − Facturas): <b>${fmtEur(m.ivaBalance)}</b> • Незачтённый IVA Tickets: <b>${fmtEur(m.unclaimedTicketIva)}</b> • Отсрочки: <b>${fmtEur(m.deferredTotal)}</b></div>
+      `;
+    }
+
+    function buildCsvString(month, docs) {
+      const header = [
+        'Fecha', 'Tipo', 'Proveedor_Descripcion', 'NIF', 'Numero',
+        'Pago', 'Estado', 'Vencimiento', 'Base_10', 'IVA_10', 'Base_21', 'IVA_21', 'Total', 'Archivo_Foto'
+      ].join(';');
+
+      const rows = docs.map((d, idx) => {
+        const safeVendor = (d.vendor || 'doc').toLowerCase().replace(/[^a-z0-9а-яё]+/gi, '_').slice(0, 24);
+        const photoName = d.photoDataUrl ? `fotos/${d.date || 'sin_fecha'}_${d.type}_${safeVendor}_${idx + 1}.jpg` : '';
+        return [
+          d.date || '',
+          d.type || '',
+          `"${String(d.vendor || '').replace(/"/g, '""')}"`,
+          d.nif || '',
+          d.docNumber || '',
+          d.paymentMethod || '',
+          d.status || '',
+          d.dueDate || '',
+          Number(d.base10 || 0).toFixed(2),
+          Number(d.iva10 || 0).toFixed(2),
+          Number(d.base21 || 0).toFixed(2),
+          Number(d.iva21 || 0).toFixed(2),
+          Number(d.total || 0).toFixed(2),
+          photoName
+        ].join(';');
+      });
+
+      return '\uFEFF' + [header, ...rows].join('\n');
+    }
+
+    async function handleShareOrDownloadZip() {
+      const m = computeMetrics();
+      const zip = new JSZip();
+
+      const csv = buildCsvString(m.month, m.monthDocs);
+      zip.file(`Registro_Pulse_${m.month}.csv`, csv);
+
+      m.monthDocs.forEach((d, idx) => {
+        if (d.photoDataUrl && d.photoDataUrl.includes(',')) {
+          const safeVendor = (d.vendor || 'doc').toLowerCase().replace(/[^a-z0-9а-яё]+/gi, '_').slice(0, 24);
+          const photoName = `fotos/${d.date || 'sin_fecha'}_${d.type}_${safeVendor}_${idx + 1}.jpg`;
+          const base64Part = d.photoDataUrl.split(',')[1];
+          zip.file(photoName, base64Part, { base64: true });
+        }
+      });
+
+      const blob = await zip.generateAsync({ type: 'blob' });
+      const cleanBar = (state.bar.name || 'Pulse').replace(/\s+/g, '_');
+      const fileName = `Pulse_${cleanBar}_${m.month}.zip`;
+      const file = new File([blob], fileName, { type: 'application/zip' });
+
+      if (navigator.canShare && navigator.canShare({ files: [file] })) {
+        try {
+          await navigator.share({
+            title: `Документы для хестора (${m.month})`,
+            text: `Архив документов за ${m.month} — ${state.bar.name || 'Pulse'}`,
+            files: [file]
+          });
+          showToast('Меню отправки открыто');
+          return;
+        } catch (e) {}
+      }
+
+      const url = URL.createObjectURL(blob);
+      const a = document.createElement('a');
+      a.href = url;
+      a.download = fileName;
+      a.click();
+      URL.revokeObjectURL(url);
+      showToast(`Скачан архив ${fileName}`);
+    }
+
+    function downloadCsvOnly() {
+      const m = computeMetrics();
+      const csv = buildCsvString(m.month, m.monthDocs);
+      const blob = new Blob([csv], { type: 'text/csv;charset=utf-8;' });
+      const url = URL.createObjectURL(blob);
+      const a = document.createElement('a');
+      a.href = url;
+      a.download = `Registro_Pulse_${m.month}.csv`;
+      a.click();
+      URL.revokeObjectURL(url);
+    }
+
+    function downloadJsonBackup() {
+      const blob = new Blob([JSON.stringify(state, null, 2)], { type: 'application/json' });
+      const url = URL.createObjectURL(blob);
+      const a = document.createElement('a');
+      a.href = url;
+      a.download = `Pulse_Backup_${getTodayISO()}.json`;
+      a.click();
+      URL.revokeObjectURL(url);
+    }
+
+    function openMailtoGestor() {
+      const email = (document.getElementById('gestor-email-input').value || state.bar.gestorEmail || '').trim();
+      const m = computeMetrics();
+      const subject = encodeURIComponent(`Pulse — Документы за ${m.month} (${state.bar.name || 'Bar'})`);
+      const body = encodeURIComponent(
+        `Hola,\n\nEnvío el resumen de documentación de ${state.bar.name || 'Pulse'} (${m.month}):\n` +
+        `- IVA repercutido: ${fmtEur(m.ivaOut)}\n` +
+        `- IVA soportado (Facturas): ${fmtEur(m.ivaIn)}\n` +
+        `- Saldo IVA estimado: ${fmtEur(m.ivaBalance)}\n` +
+        `- Pendiente / aplazado: ${fmtEur(m.deferredTotal)}\n\n` +
+        `Adjunto archivo ZIP con registro CSV y fotos.\nUn saludo.`
+      );
+      window.location.href = `mailto:${encodeURIComponent(email)}?subject=${subject}&body=${body}`;
+    }
+
+    function escapeHtml(str) {
+      return String(str || '')
+        .replace(/&/g, '&amp;')
+        .replace(/</g, '&lt;')
+        .replace(/>/g, '&gt;')
+        .replace(/"/g, '&quot;');
+    }
+
+    if ('serviceWorker' in navigator) {
+      window.addEventListener('load', () => {
+        navigator.serviceWorker.register('/sw.js').catch(() => {});
+      });
+    }
+
+    (function init() {
+      if (state.onboarded) {
+        enterMainApp();
+      } else {
+        document.getElementById('onboarding-view').classList.remove('hidden');
+      }
+      if (hasSupabaseConfig()) {
+        pullFromSupabase(false);
+      }
+    })();
+  </script>
+</body>
+</html>
