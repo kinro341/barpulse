@@ -371,7 +371,7 @@
     .tax-rows {
       display: flex;
       flex-direction: column;
-      gap: 8px;
+      gap: 9px;
       margin-top: 12px;
       padding-top: 12px;
       border-top: 1px solid var(--border);
@@ -380,14 +380,23 @@
     .tax-row {
       display: flex;
       justify-content: space-between;
-      align-items: center;
+      align-items: baseline;
+      gap: 12px;
       font-size: 13px;
       color: #334155;
     }
 
-    .tax-row b {
+    .tax-row-label {
+      flex: 1;
+      min-width: 0;
+    }
+
+    .tax-row-val {
       font-weight: 700;
       color: var(--text);
+      text-align: right;
+      white-space: nowrap;
+      flex-shrink: 0;
     }
 
     .quarter-footer {
@@ -760,7 +769,7 @@
           <div class="regime-grid">
             <button type="button" class="regime-card selected" id="regime-autonomo" onclick="selectOnboardingRegime('autonomo')">
               <div style="font-weight: 700; font-size: 14px;">Autónomo</div>
-              <div class="muted small" style="margin-top: 3px;">RETA авто + IRPF + IVA 10%/21%</div>
+              <div class="muted small" style="margin-top: 3px;">RETA по доходу + IRPF + IVA 10%/21%</div>
             </button>
             <button type="button" class="regime-card" id="regime-sl" onclick="selectOnboardingRegime('sl')">
               <div style="font-weight: 700; font-size: 14px;">Sociedad Limitada (SL)</div>
@@ -798,7 +807,7 @@
         <div id="onb-autonomo-opts" class="card" style="background: var(--surface-2); padding: 12px; margin-bottom: 12px; box-shadow: none;">
           <label style="display: flex; align-items: center; gap: 8px; font-size: 13px; cursor: pointer; margin-bottom: 8px;">
             <input id="onb-tarifa-plana" type="checkbox" style="width: auto;" />
-            <span>Tarifa Plana (льготная квота RETA ~€86/мес вместо расчётной по доходу)</span>
+            <span>Tarifa Plana (льготная квота RETA ~€88.6/мес вместо расчёта по доходу)</span>
           </label>
           <label style="display: flex; align-items: center; gap: 8px; font-size: 13px; cursor: pointer;">
             <input id="onb-irpf-reserve" type="checkbox" checked style="width: auto;" />
@@ -823,9 +832,9 @@
 
         <div class="card" style="background: var(--surface-2); padding: 12px; margin-bottom: 14px; box-shadow: none;">
           <div style="font-weight: 700; font-size: 13px; margin-bottom: 4px;">Что уже внутри Pulse:</div>
-          <div class="muted small">• RETA и SS персонала — как ежемесячные расходы; IVA и IRPF — в квартальном блоке с переносом минусового IVA (IVA a compensar)</div>
+          <div class="muted small">• Отдельная плашка «Ежемесячные налоги и взносы» (RETA по шкале 2026 + SS персонала) и плашка «Квартальный налог и резерв» (IVA с переносом минуса + IRPF)</div>
           <div class="muted small">• Быстрая смена типа документа в карточке и подсветка всех документов без фото</div>
-          <div class="muted small">• Сводка Q1–Q4 и сверка года (Renta / RETA) с подсказками по срокам во вкладке «Хестор»</div>
+          <div class="muted small">• Сводка Q1–Q4 и сверка года (Renta / RETA) во вкладке «Хестор»</div>
         </div>
 
         <div style="display: flex; flex-wrap: wrap; justify-content: space-between; gap: 10px;">
@@ -903,6 +912,34 @@
         </div>
       </div>
 
+      <!-- SEPARATE CARD: MONTHLY TAXES & SOCIAL SECURITY -->
+      <section class="card">
+        <div style="display: flex; justify-content: space-between; align-items: flex-start; gap: 8px;">
+          <div>
+            <div style="display: flex; align-items: center; gap: 7px; flex-wrap: wrap;">
+              <span class="section-title">Ежемесячные налоги и взносы</span>
+              <span id="pulse-monthly-pill" class="pill blue">Месяц</span>
+            </div>
+            <div id="pulse-monthly-sub" class="muted small" style="margin-top: 3px;">
+              Списываются каждый месяц и уменьшают налогооблагаемую прибыль
+            </div>
+          </div>
+          <div id="pulse-monthly-obligations-total" style="font-size: 18px; font-weight: 800; color: var(--text);">€0</div>
+        </div>
+
+        <div class="tax-rows">
+          <div class="tax-row">
+            <span class="tax-row-label" id="monthly-row-reta-label">Квота RETA (расчёт по доходу 2026):</span>
+            <span class="tax-row-val" id="monthly-row-reta">€0</span>
+          </div>
+          <div class="tax-row">
+            <span class="tax-row-label">Seguridad Social смен (~32% от базы):</span>
+            <span class="tax-row-val" id="monthly-row-ss">€0</span>
+          </div>
+        </div>
+      </section>
+
+      <!-- SEPARATE CARD: QUARTERLY TAX & RESERVE (IVA + IRPF / IS) -->
       <section class="card">
         <div style="display: flex; justify-content: space-between; align-items: flex-start; gap: 8px;">
           <div>
@@ -918,26 +955,22 @@
 
         <div class="tax-rows" id="pulse-tax-breakdown-rows">
           <div class="tax-row">
-            <span id="tax-row-irpf-label">Резерв IRPF за квартал (20% после RETA):</span>
-            <b id="tax-row-irpf">€0</b>
+            <span class="tax-row-label" id="tax-row-irpf-label">Резерв IRPF за квартал (20%):</span>
+            <span class="tax-row-val" id="tax-row-irpf">€0</span>
           </div>
           <div class="tax-row">
-            <span id="tax-row-iva-label">Сальдо IVA за квартал (с учётом переноса):</span>
-            <b id="tax-row-iva">€0</b>
-          </div>
-          <div class="tax-row">
-            <span>Ежемесячно в расходах (RETA авто + SS смен):</span>
-            <b id="tax-row-monthly-obligations">€0</b>
+            <span class="tax-row-label" id="tax-row-iva-label">Сальдо IVA за квартал (Z − Facturas):</span>
+            <span class="tax-row-val" id="tax-row-iva">€0</span>
           </div>
           <div id="tax-row-paid-wrap" class="tax-row hidden">
-            <span id="tax-row-paid-label">Оплачено по кварталу:</span>
-            <b id="tax-row-paid-val" style="color: var(--green);">€0</b>
+            <span class="tax-row-label" id="tax-row-paid-label">Оплачено по кварталу:</span>
+            <span class="tax-row-val" id="tax-row-paid-val" style="color: var(--green);">€0</span>
           </div>
         </div>
 
         <div class="quarter-footer">
           <div id="pulse-quarter-hint" class="muted small">
-            RETA и SS персонала — в ежемесячных расходах. Квартальный налог висит в резерве до нажатия «Квартал оплачен».
+            Включает только квартальные IVA и IRPF / налог на прибыль. Резерв снимается после нажатия «Квартал оплачен».
           </div>
           <button type="button" class="btn btn-secondary btn-sm" onclick="openQuarterPayModal()">
             Квартал оплачен
@@ -1155,14 +1188,24 @@
             <input id="cfg-fixed-costs" type="number" step="0.01" onchange="updateBarConfig()" />
           </div>
         </div>
+        <div class="form-grid-2">
+          <div class="field-group">
+            <label class="field-label">Режим расчёта RETA</label>
+            <select id="cfg-reta-mode" onchange="updateBarConfig()">
+              <option value="tramos_2026">По доходу (таблица 2026)</option>
+              <option value="tarifa_plana">Tarifa Plana (~€88.6/мес)</option>
+              <option value="custom">Своя квота (€/мес)</option>
+            </select>
+          </div>
+          <div class="field-group">
+            <label class="field-label">Своя квота RETA (€/мес)</label>
+            <input id="cfg-custom-reta" type="number" step="0.01" placeholder="Например: 302.65" onchange="updateBarConfig()" />
+          </div>
+        </div>
         <div style="display: flex; flex-wrap: wrap; gap: 12px; margin-bottom: 14px;">
           <label style="display: flex; align-items: center; gap: 6px; font-size: 13px; cursor: pointer;">
-            <input id="cfg-tarifa-plana" type="checkbox" style="width: auto;" onchange="updateBarConfig()" />
-            <span>Tarifa Plana RETA (~€86/мес)</span>
-          </label>
-          <label style="display: flex; align-items: center; gap: 6px; font-size: 13px; cursor: pointer;">
             <input id="cfg-irpf-reserve" type="checkbox" style="width: auto;" onchange="updateBarConfig()" />
-            <span>Резерв IRPF (20% после RETA)</span>
+            <span>Резерв IRPF / налога на прибыль</span>
           </label>
         </div>
 
@@ -1530,6 +1573,25 @@
       { idx: 0, short: 'Вс' }
     ];
 
+    // Таблица минимальных месячных квот RETA 2026 (31.5% от базы с MEI 0.9%) по чистому доходу в месяц
+    const RETA_TRAMOS_2026 = [
+      { maxMonthlyNet: 670, minQuota: 205.88, label: '≤ €670/мес' },
+      { maxMonthlyNet: 900, minQuota: 226.47, label: '€670–900/мес' },
+      { maxMonthlyNet: 1166.70, minQuota: 267.65, label: '€900–1 166.70/мес' },
+      { maxMonthlyNet: 1300, minQuota: 299.56, label: '€1 166.70–1 300/мес' },
+      { maxMonthlyNet: 1500, minQuota: 302.65, label: '€1 300–1 500/мес' },
+      { maxMonthlyNet: 1700, minQuota: 302.65, label: '€1 500–1 700/мес' },
+      { maxMonthlyNet: 1850, minQuota: 360.29, label: '€1 700–1 850/мес' },
+      { maxMonthlyNet: 2030, minQuota: 380.88, label: '€1 850–2 030/мес' },
+      { maxMonthlyNet: 2330, minQuota: 401.47, label: '€2 030–2 330/мес' },
+      { maxMonthlyNet: 2760, minQuota: 427.21, label: '€2 330–2 760/мес' },
+      { maxMonthlyNet: 3190, minQuota: 452.94, label: '€2 760–3 190/мес' },
+      { maxMonthlyNet: 3620, minQuota: 478.68, label: '€3 190–3 620/мес' },
+      { maxMonthlyNet: 4050, minQuota: 504.41, label: '€3 620–4 050/мес' },
+      { maxMonthlyNet: 6000, minQuota: 545.59, label: '€4 050–6 000/мес' },
+      { maxMonthlyNet: Infinity, minQuota: 607.35, label: '> €6 000/мес' }
+    ];
+
     let cloudConfig = {
       url: '',
       key: '',
@@ -1738,6 +1800,8 @@
           city: 'Alicante',
           nif: '',
           regime: 'autonomo',
+          retaMode: 'tramos_2026',
+          customRetaQuota: 0,
           tarifaPlana: false,
           irpfReserve: true,
           startingCash: 0,
@@ -1764,6 +1828,8 @@
           city: 'Alicante',
           nif: 'B03987111',
           regime: 'autonomo',
+          retaMode: 'tramos_2026',
+          customRetaQuota: 0,
           tarifaPlana: false,
           irpfReserve: true,
           startingCash: 600,
@@ -1874,10 +1940,14 @@
         const raw = localStorage.getItem(STORAGE_KEY) || localStorage.getItem('barpulse_state_v1');
         if (!raw) return createEmptyState();
         const parsed = JSON.parse(raw);
+        const mergedBar = { ...createEmptyState().bar, ...(parsed.bar || {}) };
+        if (!parsed.bar || !parsed.bar.retaMode) {
+          mergedBar.retaMode = mergedBar.tarifaPlana ? 'tarifa_plana' : 'tramos_2026';
+        }
         return {
           ...createEmptyState(),
           ...parsed,
-          bar: { ...createEmptyState().bar, ...(parsed.bar || {}) },
+          bar: mergedBar,
           quarterPayments: { ...(parsed.quarterPayments || {}) },
           yearReconciliations: { ...(parsed.yearReconciliations || {}) }
         };
@@ -1958,6 +2028,8 @@
           city,
           nif,
           regime: onboardingRegime,
+          retaMode: tarifaPlana ? 'tarifa_plana' : 'tramos_2026',
+          customRetaQuota: 0,
           tarifaPlana,
           irpfReserve,
           startingCash,
@@ -1999,11 +2071,13 @@
 
     function syncConfigInputs() {
       const b = state.bar;
+      const mode = b.retaMode || (b.tarifaPlana ? 'tarifa_plana' : 'tramos_2026');
       document.getElementById('cfg-starting-cash').value = b.startingCash ?? 0;
       document.getElementById('cfg-starting-bank').value = b.startingBank ?? 0;
       document.getElementById('cfg-regime').value = b.regime || 'autonomo';
       document.getElementById('cfg-fixed-costs').value = b.fixedMonthlyCosts ?? 0;
-      document.getElementById('cfg-tarifa-plana').checked = !!b.tarifaPlana;
+      document.getElementById('cfg-reta-mode').value = mode;
+      document.getElementById('cfg-custom-reta').value = b.customRetaQuota ?? 0;
       document.getElementById('cfg-irpf-reserve').checked = b.irpfReserve !== false;
       document.getElementById('gestor-email-input').value = b.gestorEmail || '';
       document.getElementById('cfg-venue-id').value = cloudConfig.venueId || '';
@@ -2011,11 +2085,15 @@
     }
 
     function updateBarConfig() {
+      const retaMode = document.getElementById('cfg-reta-mode').value;
+      const customRetaQuota = Number(document.getElementById('cfg-custom-reta').value) || 0;
       state.bar.startingCash = Number(document.getElementById('cfg-starting-cash').value) || 0;
       state.bar.startingBank = Number(document.getElementById('cfg-starting-bank').value) || 0;
       state.bar.regime = document.getElementById('cfg-regime').value;
       state.bar.fixedMonthlyCosts = Number(document.getElementById('cfg-fixed-costs').value) || 0;
-      state.bar.tarifaPlana = !!document.getElementById('cfg-tarifa-plana').checked;
+      state.bar.retaMode = retaMode;
+      state.bar.customRetaQuota = customRetaQuota;
+      state.bar.tarifaPlana = retaMode === 'tarifa_plana';
       state.bar.irpfReserve = !!document.getElementById('cfg-irpf-reserve').checked;
       saveState();
       renderAll();
@@ -2042,12 +2120,37 @@
       document.getElementById('net-breakdown-banner').classList.toggle('hidden', !show);
     }
 
+    // Расчёт квоты RETA по таблице ступеней 2026 (на базе чистого дохода без IVA минус 7% gastos genéricos)
+    function calcRetaQuota(netBaseBeforeReta) {
+      if (state.bar.regime !== 'autonomo') {
+        return { amount: 0, modeLabel: 'SL — без RETA' };
+      }
+      const mode = state.bar.retaMode || (state.bar.tarifaPlana ? 'tarifa_plana' : 'tramos_2026');
+      if (mode === 'tarifa_plana') {
+        return { amount: 88.64, modeLabel: 'Tarifa Plana (~€88.64/мес)' };
+      }
+      if (mode === 'custom') {
+        const customAmt = Math.max(0, Number(state.bar.customRetaQuota) || 0);
+        return { amount: customAmt, modeLabel: 'Своя квота' };
+      }
+
+      // Приблизительный rendimiento neto за месяц по правилам SS (минус 7% расходов)
+      const estimatedRendimientoNeto = Math.max(0, (Number(netBaseBeforeReta) || 0) * 0.93);
+      const tramo = RETA_TRAMOS_2026.find((t) => estimatedRendimientoNeto <= t.maxMonthlyNet) || RETA_TRAMOS_2026[RETA_TRAMOS_2026.length - 1];
+      return {
+        amount: tramo.minQuota,
+        modeLabel: `Шкала 2026 (${tramo.label})`
+      };
+    }
+
     function calcMonthFinancials(mStr) {
       const mDocs = state.docs.filter((d) => (d.date || '').startsWith(mStr));
       const mShifts = state.shiftLogs.filter((s) => (s.date || '').startsWith(mStr));
 
       let incomeGross = 0;
+      let incomeNetExVat = 0;
       let expenseGross = 0;
+      let expenseNetExVat = 0;
       let ivaOut = 0;
       let ivaFacturaIn = 0;
       let unclaimedTicketIva = 0;
@@ -2058,13 +2161,19 @@
 
       mDocs.forEach((d) => {
         const total = Number(d.total) || 0;
+        const b10 = Number(d.base10) || 0;
         const i10 = Number(d.iva10) || 0;
+        const b21 = Number(d.base21) || 0;
         const i21 = Number(d.iva21) || 0;
         const docIva = i10 + i21;
+        const explicitBase = b10 + b21;
+        const netExVat = explicitBase > 0 ? explicitBase : Math.max(0, total - docIva);
+
         if (!d.photoDataUrl) missingPhotoCount++;
 
         if (d.type === 'z_report') {
           incomeGross += total;
+          incomeNetExVat += netExVat;
           ivaOut += docIva;
 
           if (d.status !== 'deferred') {
@@ -2081,6 +2190,7 @@
           }
         } else {
           expenseGross += total;
+          expenseNetExVat += netExVat;
           if (d.type === 'ticket') {
             unclaimedTicketIva += docIva;
           } else {
@@ -2107,25 +2217,22 @@
       });
 
       const fixedMonthlyCosts = Number(state.bar.fixedMonthlyCosts) || 0;
-      const prelimBeforeReta = incomeGross - (expenseGross + staffPayTotal + staffSsTotal + fixedMonthlyCosts);
-
-      let retaEstimate = 0;
-      if (state.bar.regime === 'autonomo') {
-        retaEstimate = state.bar.tarifaPlana
-          ? 86
-          : Math.min(590, Math.max(225, prelimBeforeReta > 0 ? prelimBeforeReta * 0.25 : 225));
-      }
+      const netBaseBeforeReta = incomeNetExVat - (expenseNetExVat + staffPayTotal + staffSsTotal + fixedMonthlyCosts);
+      const retaInfo = calcRetaQuota(netBaseBeforeReta);
+      const retaEstimate = retaInfo.amount;
 
       const totalExpensesAll = expenseGross + staffPayTotal + staffSsTotal + fixedMonthlyCosts + retaEstimate;
       const netPnl = incomeGross - totalExpensesAll;
+      const taxableProfitEstimate = Math.max(0, netBaseBeforeReta - retaEstimate);
+
       const ivaBalance = ivaOut - ivaFacturaIn;
       const ivaPayableReserve = Math.max(0, ivaBalance);
 
       let irpfOrProfitTaxEstimate = 0;
       if (state.bar.regime === 'sl') {
-        irpfOrProfitTaxEstimate = netPnl > 0 ? netPnl * 0.25 : 0;
-      } else if (state.bar.irpfReserve && netPnl > 0) {
-        irpfOrProfitTaxEstimate = netPnl * 0.20;
+        irpfOrProfitTaxEstimate = taxableProfitEstimate > 0 ? taxableProfitEstimate * 0.25 : 0;
+      } else if (state.bar.irpfReserve && taxableProfitEstimate > 0) {
+        irpfOrProfitTaxEstimate = taxableProfitEstimate * 0.20;
       }
 
       const monthlyObligationsTotal = retaEstimate + staffSsTotal;
@@ -2136,14 +2243,18 @@
         shifts: mShifts,
         missingPhotoCount,
         incomeGross,
+        incomeNetExVat,
         expenseGross,
+        expenseNetExVat,
         fixedMonthlyCosts,
         staffPayTotal,
         staffSsTotal,
         retaEstimate,
+        retaModeLabel: retaInfo.modeLabel,
         monthlyObligationsTotal,
         totalExpensesAll,
         netPnl,
+        taxableProfitEstimate,
         ivaOut,
         ivaIn: ivaFacturaIn,
         unclaimedTicketIva,
@@ -2509,6 +2620,17 @@
       document.getElementById('pulse-bank').textContent = fmtSmartEur(m.currentBank);
       document.getElementById('pulse-deferred').textContent = fmtSmartEur(m.deferredTotal);
 
+      // Отдельная плашка: Ежемесячные налоги и взносы
+      document.getElementById('pulse-monthly-pill').textContent = m.month;
+      document.getElementById('pulse-monthly-obligations-total').textContent = fmtSmartEur(m.monthlyObligationsTotal);
+      document.getElementById('monthly-row-reta-label').textContent =
+        b.regime === 'sl'
+          ? 'RETA (для SL не применяется):'
+          : `RETA (${m.retaModeLabel}):`;
+      document.getElementById('monthly-row-reta').textContent = fmtSmartEur(m.retaEstimate);
+      document.getElementById('monthly-row-ss').textContent = fmtSmartEur(m.staffSsTotal);
+
+      // Отдельная плашка: Квартальный налог и резерв (только IVA + IRPF / налог на прибыль)
       document.getElementById('pulse-quarter-pill').textContent = m.quarter.shortLabel;
       const qStatusPill = document.getElementById('pulse-quarter-status-pill');
       if (m.isQuarterPaid) {
@@ -2531,7 +2653,7 @@
       document.getElementById('tax-row-irpf-label').textContent =
         b.regime === 'sl'
           ? `Налог на прибыль SL за ${m.quarter.shortLabel} (25%):`
-          : `Резерв IRPF за ${m.quarter.shortLabel} (20% после RETA):`;
+          : `Резерв IRPF за ${m.quarter.shortLabel} (20%):`;
       document.getElementById('tax-row-irpf').textContent =
         m.isQuarterPaid ? '€0 (оплачен)' : fmtSmartEur(m.quarterIrpfEstimate);
       document.getElementById('tax-row-iva-label').textContent =
@@ -2540,8 +2662,6 @@
           : `Сальдо IVA за ${m.quarter.shortLabel} (Z − Facturas):`;
       document.getElementById('tax-row-iva').textContent =
         m.isQuarterPaid ? '€0 (оплачен)' : fmtSmartEur(m.quarterIvaBalance);
-      document.getElementById('tax-row-monthly-obligations').textContent =
-        `${fmtSmartEur(m.monthlyObligationsTotal)} (RETA ${fmtSmartEur(m.retaEstimate)} + SS ${fmtSmartEur(m.staffSsTotal)})`;
 
       const paidRow = document.getElementById('tax-row-paid-wrap');
       if (m.isQuarterPaid && m.quarterPayment) {
@@ -2554,8 +2674,8 @@
       }
 
       document.getElementById('pulse-quarter-hint').textContent = m.isQuarterPaid
-        ? `${m.quarter.label} оплачен — квартальный резерв снят, списано ${fmtEur(m.quarterPayment.amount)}. RETA и SS в расходах месяца.`
-        : `Ориентир за ${m.quarter.label}: ${fmtEur(m.estimatedQuarterTax)}. RETA и SS идут в ежемесячных расходах.`;
+        ? `${m.quarter.label} оплачен — квартальный резерв снят, списано ${fmtEur(m.quarterPayment.amount)}.`
+        : `Ориентир квартального налога за ${m.quarter.label}: ${fmtEur(m.estimatedQuarterTax)} (IVA + IRPF).`;
 
       document.getElementById('pulse-unclaimed-ticket-iva').textContent = fmtEur(m.unclaimedTicketIva, 2);
 
@@ -2563,7 +2683,7 @@
         <div>• Выручка (Cierre Z): <b>${fmtEur(m.incomeGross)}</b></div>
         <div>• Фактуры и чеки расходов: <b>-${fmtEur(m.expenseGross)}</b></div>
         <div>• Постоянные расходы за месяц: <b>-${fmtEur(m.fixedMonthlyCosts)}</b></div>
-        <div>• RETA (авторасчёт за месяц): <b>-${fmtEur(m.retaEstimate)}</b></div>
+        <div>• Ежемесячная RETA (${escapeHtml(m.retaModeLabel)}): <b>-${fmtEur(m.retaEstimate)}</b></div>
         <div>• Закрытые смены (оплата + премии): <b>-${fmtEur(m.staffPayTotal)}</b></div>
         <div>• Seguridad Social персонала (~32%): <b>-${fmtEur(m.staffSsTotal)}</b></div>
         <div>• Активный квартальный налоговый резерв (${m.quarter.shortLabel}): <b>-${fmtEur(m.quarterlyTaxReserve)}</b></div>
