@@ -448,6 +448,11 @@
       gap: 8px;
     }
 
+    .doc-item.missing-photo {
+      border-color: rgba(217, 119, 6, 0.55);
+      background: #fffbeb;
+    }
+
     .doc-top {
       display: flex;
       align-items: flex-start;
@@ -677,6 +682,9 @@
 <body>
   <div id="toast" class="toast"></div>
 
+  <!-- Скрытый input для прикрепления фото к существующему документу -->
+  <input id="attach-photo-input" type="file" accept="image/*" capture="environment" class="hidden" onchange="handleAttachPhotoToExisting(event)" />
+
   <!-- ONBOARDING -->
   <div id="onboarding-view" class="onboarding-wrap hidden">
     <div class="onb-card">
@@ -776,8 +784,8 @@
         <div class="card" style="background: var(--surface-2); padding: 12px; margin-bottom: 14px; box-shadow: none;">
           <div style="font-weight: 700; font-size: 13px; margin-bottom: 4px;">Что уже внутри Pulse:</div>
           <div class="muted small">• Единый «Остаток» с учётом стартовых средств, доходов/расходов и налогового резерва</div>
-          <div class="muted small">• Точка безубыточности и детальная разбивка по RETA, IRPF, SS и IVA</div>
-          <div class="muted small">• Распознавание чеков, фактур и Cierre Z по фото + выгрузка ZIP для хестора</div>
+          <div class="muted small">• Точка безубыточности с учётом закупок, смен, постоянных трат и налогов</div>
+          <div class="muted small">• Разделение выручки Cierre Z на наличные и карту, дозагрузка фото и ZIP для хестора</div>
         </div>
 
         <div style="display: flex; flex-wrap: wrap; justify-content: space-between; gap: 10px;">
@@ -824,7 +832,7 @@
         </div>
         <div id="pulse-net-balance" class="hero-value" style="color: var(--green-bright);">€0</div>
         <div id="pulse-breakeven-line" class="hero-breakeven">
-          Точка безубыточности: <b>€0 / день</b> (0% покрыто)
+          Точка безубыточности (с учётом расходов и налогов): <b>€0 / день</b> (0% покрыто)
         </div>
         <div class="hero-footer-strip">
           <span>Старт: <b id="hero-start-val">€0</b></span>
@@ -917,7 +925,7 @@
     <main id="tab-docs" class="content hidden">
       <div id="net-breakdown-banner" class="card hidden" style="border-color: var(--accent-border); background: var(--accent-soft);">
         <div class="section-head" style="margin-bottom: 6px;">
-          <span class="section-title">Расшифровка: Доходы минус расходы за период</span>
+          <span class="section-title">Расшифровка: Доходы, расходы и точка безубыточности</span>
           <button type="button" class="btn btn-secondary btn-sm" onclick="toggleNetBreakdown(false)">Скрыть</button>
         </div>
         <div id="net-breakdown-content" class="muted small" style="color: var(--text);"></div>
@@ -947,6 +955,7 @@
         <div class="filter-row" style="margin-bottom: 10px;">
           <button type="button" class="chip active" data-filter="all" onclick="setDocFilter('all', this)">Все</button>
           <button type="button" class="chip" data-filter="z_report" onclick="setDocFilter('z_report', this)">Cierre Z</button>
+          <button type="button" class="chip" data-filter="missing_photo" onclick="setDocFilter('missing_photo', this)">Без фото</button>
           <button type="button" class="chip" data-filter="factura" onclick="setDocFilter('factura', this)">Facturas</button>
           <button type="button" class="chip" data-filter="deferred" onclick="setDocFilter('deferred', this)">Отсрочка</button>
           <button type="button" class="chip" data-filter="ticket" onclick="setDocFilter('ticket', this)">Tickets</button>
@@ -1000,7 +1009,7 @@
         <div class="section-head">
           <div>
             <div class="section-title">Пакет для хестора</div>
-            <div class="muted small">CSV-реестр (IVA 10%/21%, отсрочки, NIF) + все фото за выбранный месяц в ZIP</div>
+            <div class="muted small">CSV-реестр (IVA 10%/21%, нал/безнал, отсрочки, NIF) + все фото за месяц в ZIP</div>
           </div>
           <span id="gestor-month-pill" class="pill orange">2026-12</span>
         </div>
@@ -1134,7 +1143,7 @@
       </div>
 
       <div class="field-group">
-        <label class="field-label">Фото чека, фактуры или Cierre Z (автораспознавание через /api/parse-document)</label>
+        <label class="field-label">Фото чека, фактуры или Cierre Z (можно добавить и позже в списке)</label>
         <input id="doc-photo-input" type="file" accept="image/*" capture="environment" onchange="handleDocPhotoChange(event)" />
         <div id="doc-ocr-status" class="muted small" style="margin-top: 5px;"></div>
         <img id="doc-photo-preview" class="photo-preview hidden" alt="Предпросмотр документа" />
@@ -1158,7 +1167,7 @@
       <div class="form-grid-2">
         <div class="field-group">
           <label class="field-label">Поставщик / описание</label>
-          <input id="doc-vendor" type="text" placeholder="Например: Bodegas Levante" />
+          <input id="doc-vendor" type="text" placeholder="Например: Cierre Z или Bodegas" />
         </div>
         <div class="field-group">
           <label class="field-label">NIF / CIF (если есть)</label>
@@ -1169,15 +1178,31 @@
       <div class="form-grid-2">
         <div class="field-group">
           <label class="field-label">Номер документа</label>
-          <input id="doc-number" type="text" placeholder="FAC-2026-014" />
+          <input id="doc-number" type="text" placeholder="Z-001 / FAC-2026-014" />
         </div>
-        <div class="field-group">
+        <div id="doc-single-payment-group" class="field-group">
           <label class="field-label">Способ оплаты</label>
           <select id="doc-payment-method">
             <option value="banco">Банк / карта (Banco)</option>
             <option value="efectivo">Наличные (Efectivo)</option>
           </select>
         </div>
+      </div>
+
+      <!-- Разделение выручки Cierre Z на наличные и безнал -->
+      <div id="doc-z-split-box" class="card hidden" style="background: var(--surface-2); padding: 11px; margin-bottom: 11px; box-shadow: none;">
+        <div class="field-label" style="margin-bottom: 6px;">Разбивка выручки Cierre Z по оплате (если указано на Z-отчёте)</div>
+        <div class="form-grid-2" style="margin-bottom: 0;">
+          <div>
+            <label class="field-label">Наличные / Касса (€)</label>
+            <input id="doc-cash-amount" type="number" step="0.01" placeholder="0.00" oninput="syncTotalFromZSplit()" />
+          </div>
+          <div>
+            <label class="field-label">Карта / Банк / TPV (€)</label>
+            <input id="doc-card-amount" type="number" step="0.01" placeholder="0.00" oninput="syncTotalFromZSplit()" />
+          </div>
+        </div>
+        <div class="muted small" style="margin-top: 6px;">Если оба поля пустые — вся сумма пойдёт в выбранный счёт ниже.</div>
       </div>
 
       <div id="doc-deferred-box" class="card" style="background: var(--surface-2); padding: 11px; margin-bottom: 11px; box-shadow: none;">
@@ -1363,6 +1388,7 @@
     let docFilter = 'all';
     let editingStaffId = null;
     let activeTodayStaffId = null;
+    let attachingPhotoDocId = null;
     let currentDocPhotoDataUrl = null;
     let currentDocPhotoMime = 'image/jpeg';
     let cloudPushTimer = null;
@@ -1539,6 +1565,8 @@
             nif: '',
             docNumber: 'Z-002',
             paymentMethod: 'banco',
+            cashAmount: 426,
+            cardAmount: 800,
             status: 'paid',
             dueDate: null,
             vatMode: 'mixed',
@@ -1798,6 +1826,7 @@
       let ivaFacturaIn = 0;
       let unclaimedTicketIva = 0;
       let deferredTotal = 0;
+      let missingZPhotoCount = 0;
 
       let cashFlow = 0;
       let bankFlow = 0;
@@ -1811,9 +1840,19 @@
         if (d.type === 'z_report') {
           incomeGross += total;
           ivaOut += docIva;
+          if (!d.photoDataUrl) missingZPhotoCount++;
+
           if (d.status !== 'deferred') {
-            if (d.paymentMethod === 'efectivo') cashFlow += total;
-            else bankFlow += total;
+            const cashPart = Number(d.cashAmount) || 0;
+            const cardPart = Number(d.cardAmount) || 0;
+            if (cashPart > 0 || cardPart > 0) {
+              cashFlow += cashPart;
+              bankFlow += cardPart;
+            } else if (d.paymentMethod === 'efectivo') {
+              cashFlow += total;
+            } else {
+              bankFlow += total;
+            }
           }
         } else {
           expenseGross += total;
@@ -1873,19 +1912,28 @@
       const taxAndSocialReserve = ivaPayableReserve + retaOrTaxEstimate + staffSsTotal;
       const unifiedBalance = startingTotal + netPnl - taxAndSocialReserve;
 
+      // Точка безубыточности с учётом всех расходов (постоянные + смены + SS + переменные закупки) и налогов/квот
       const [yStr, mStr] = month.split('-').map(Number);
       const daysInMonth = yStr && mStr ? new Date(yStr, mStr, 0).getDate() : 30;
-      const breakEvenMonthly = fixedMonthlyCosts + staffPayTotal + staffSsTotal;
+      const breakEvenMonthly =
+        fixedMonthlyCosts +
+        staffPayTotal +
+        staffSsTotal +
+        expenseGross +
+        retaEstimate +
+        irpfOrProfitTaxEstimate +
+        ivaPayableReserve;
       const breakEvenDaily = breakEvenMonthly / daysInMonth;
       const breakEvenCoveragePct =
         breakEvenMonthly > 0
-          ? Math.min(100, Math.round((incomeGross / breakEvenMonthly) * 100))
+          ? Math.min(100, Math.max(0, Math.round((incomeGross / breakEvenMonthly) * 100)))
           : 100;
 
       return {
         month,
         monthDocs,
         monthShifts,
+        missingZPhotoCount,
         incomeGross,
         expenseGross,
         fixedMonthlyCosts,
@@ -1907,6 +1955,7 @@
         currentBank,
         startingTotal,
         unifiedBalance,
+        breakEvenMonthly,
         breakEvenDaily,
         breakEvenCoveragePct
       };
@@ -1929,7 +1978,7 @@
       statusPill.textContent = m.unifiedBalance >= 0 ? 'После трат и налогов' : 'Дефицит после налогов';
 
       document.getElementById('pulse-breakeven-line').innerHTML =
-        `Точка безубыточности: <b>${fmtSmartEur(m.breakEvenDaily)} / день</b> (${m.breakEvenCoveragePct}% покрыто)`;
+        `Точка безубыточности (с расходами и налогами): <b>${fmtSmartEur(m.breakEvenDaily)} / день</b> (${m.breakEvenCoveragePct}% покрыто · ${fmtSmartEur(m.breakEvenMonthly)}/мес)`;
 
       document.getElementById('hero-start-val').textContent = fmtSmartEur(m.startingTotal);
       document.getElementById('hero-pnl-val').textContent = fmtSmartEur(m.netPnl);
@@ -1963,12 +2012,13 @@
 
       document.getElementById('net-breakdown-content').innerHTML = `
         <div>• Выручка (Cierre Z): <b>${fmtEur(m.incomeGross)}</b></div>
-        <div>• Фактуры и чеки расходов: <b>-${fmtEur(m.expenseGross)}</b></div>
+        <div>• Фактуры и чеки расходов (закупки/расходы): <b>-${fmtEur(m.expenseGross)}</b></div>
         <div>• Постоянные расходы за месяц: <b>-${fmtEur(m.fixedMonthlyCosts)}</b></div>
         <div>• Закрытые смены (оплата + премии): <b>-${fmtEur(m.staffPayTotal)}</b></div>
         <div>• Seguridad Social (~32% от базы): <b>-${fmtEur(m.staffSsTotal)}</b></div>
+        <div>• Налоговый резерв (RETA/налог + SS + IVA к уплате): <b>-${fmtEur(m.taxAndSocialReserve)}</b></div>
         <div style="margin-top: 6px; padding-top: 6px; border-top: 1px solid var(--border);">
-          Итого за период: <b style="color:${m.netPnl >= 0 ? 'var(--green)' : 'var(--red)'}">${fmtEur(m.netPnl)}</b>
+          Месячная точка безубыточности (все расходы + налоги): <b>${fmtEur(m.breakEvenMonthly)}</b> (${fmtEur(m.breakEvenDaily)}/день)
         </div>
       `;
 
@@ -1985,31 +2035,63 @@
       return '<span class="pill">Ticket</span>';
     }
 
-    function renderRecentDocs(docs) {
-      const wrap = document.getElementById('pulse-recent-docs');
-      if (!docs.length) {
-        wrap.innerHTML = '<div class="muted small">За выбранный месяц документов пока нет. Нажмите «+ Документ» или загрузите фото.</div>';
-        return;
+    function formatPaymentMeta(d) {
+      if (d.type === 'z_report') {
+        const cashPart = Number(d.cashAmount) || 0;
+        const cardPart = Number(d.cardAmount) || 0;
+        if (cashPart > 0 || cardPart > 0) {
+          return `Нал ${fmtSmartEur(cashPart)} / Карта ${fmtSmartEur(cardPart)}`;
+        }
       }
-      wrap.innerHTML = docs.slice().reverse().slice(0, 4).map(d => `
-        <div class="doc-item">
+      return d.paymentMethod === 'efectivo' ? 'Касса' : 'Банк';
+    }
+
+    function renderDocCard(d, showActions = true) {
+      const ivaSum = (Number(d.iva10) || 0) + (Number(d.iva21) || 0);
+      const isMissingPhoto = !d.photoDataUrl;
+      const isZMissingPhoto = d.type === 'z_report' && isMissingPhoto;
+
+      return `
+        <div class="doc-item ${isZMissingPhoto ? 'missing-photo' : ''}">
           <div class="doc-top">
             <div>
               <div style="display:flex; align-items:center; gap:6px; flex-wrap:wrap;">
                 ${docTypeBadge(d)}
-                <span style="font-weight:700; font-size:14px;">${escapeHtml(d.vendor || 'Без названия')}</span>
-                ${d.status === 'deferred' ? '<span class="pill amber">Отсрочка</span>' : ''}
+                <span style="font-weight:700; font-size:14px;">${escapeHtml(d.vendor || 'Документ')}</span>
+                ${d.status === 'deferred' ? `<span class="pill amber">Отсрочка${d.dueDate ? ' до ' + d.dueDate : ''}</span>` : ''}
+                ${d.photoDataUrl
+                  ? '<span class="pill blue">Фото</span>'
+                  : `<span class="pill ${isZMissingPhoto ? 'amber' : ''}">Без фото</span>`}
               </div>
-              <div class="muted small" style="margin-top:3px;">
-                ${d.date || ''} • ${d.paymentMethod === 'efectivo' ? 'Касса' : 'Банк'}${d.nif ? ' • NIF ' + escapeHtml(d.nif) : ''}
+              <div class="muted small" style="margin-top:4px;">
+                ${d.date || ''} • ${formatPaymentMeta(d)} • IVA: ${fmtEur(ivaSum)}
+                ${d.nif ? ' • NIF: ' + escapeHtml(d.nif) : ''}
               </div>
             </div>
             <div class="doc-amount" style="color:${d.type === 'z_report' ? 'var(--green)' : 'var(--text)'}">
               ${d.type === 'z_report' ? '+' : '-'}${fmtEur(d.total)}
             </div>
           </div>
+          ${showActions ? `
+            <div style="display:flex; flex-wrap:wrap; gap:8px; justify-content:flex-end;">
+              <button type="button" class="btn btn-secondary btn-sm" onclick="triggerAttachPhoto('${d.id}')">
+                ${d.photoDataUrl ? 'Заменить фото' : '+ Фото'}
+              </button>
+              ${d.status === 'deferred' ? `<button type="button" class="btn btn-green btn-sm" onclick="markDocPaid('${d.id}')">Отметить оплаченной</button>` : ''}
+              <button type="button" class="btn btn-danger-soft btn-sm" onclick="deleteDoc('${d.id}')">Удалить</button>
+            </div>
+          ` : ''}
         </div>
-      `).join('');
+      `;
+    }
+
+    function renderRecentDocs(docs) {
+      const wrap = document.getElementById('pulse-recent-docs');
+      if (!docs.length) {
+        wrap.innerHTML = '<div class="muted small">За выбранный месяц документов пока нет. Нажмите «+ Документ» или загрузите фото.</div>';
+        return;
+      }
+      wrap.innerHTML = docs.slice().reverse().slice(0, 4).map(d => renderDocCard(d, true)).join('');
     }
 
     function setDocFilter(filter, btn) {
@@ -2027,9 +2109,12 @@
       balEl.style.color = m.ivaBalance >= 0 ? 'var(--amber)' : 'var(--green)';
 
       let list = m.monthDocs.slice().reverse();
-      if (docFilter !== 'all') {
-        if (docFilter === 'deferred') list = list.filter(d => d.status === 'deferred');
-        else list = list.filter(d => d.type === docFilter);
+      if (docFilter === 'deferred') {
+        list = list.filter(d => d.status === 'deferred');
+      } else if (docFilter === 'missing_photo') {
+        list = list.filter(d => !d.photoDataUrl);
+      } else if (docFilter !== 'all') {
+        list = list.filter(d => d.type === docFilter);
       }
 
       const wrap = document.getElementById('docs-list');
@@ -2038,34 +2123,35 @@
         return;
       }
 
-      wrap.innerHTML = list.map(d => {
-        const ivaSum = (Number(d.iva10) || 0) + (Number(d.iva21) || 0);
-        return `
-          <div class="doc-item">
-            <div class="doc-top">
-              <div>
-                <div style="display:flex; align-items:center; gap:6px; flex-wrap:wrap;">
-                  ${docTypeBadge(d)}
-                  <span style="font-weight:700; font-size:14px;">${escapeHtml(d.vendor || 'Документ')}</span>
-                  ${d.status === 'deferred' ? `<span class="pill amber">Отсрочка${d.dueDate ? ' до ' + d.dueDate : ''}</span>` : ''}
-                  ${d.photoDataUrl ? '<span class="pill blue">Фото</span>' : ''}
-                </div>
-                <div class="muted small" style="margin-top:4px;">
-                  ${d.date || ''} • ${d.paymentMethod === 'efectivo' ? 'Наличные' : 'Банк'} • IVA: ${fmtEur(ivaSum)}
-                  ${d.nif ? ' • NIF: ' + escapeHtml(d.nif) : ''}
-                </div>
-              </div>
-              <div class="doc-amount" style="color:${d.type === 'z_report' ? 'var(--green)' : 'var(--text)'}">
-                ${d.type === 'z_report' ? '+' : '-'}${fmtEur(d.total)}
-              </div>
-            </div>
-            <div style="display:flex; gap:8px; justify-content:flex-end;">
-              ${d.status === 'deferred' ? `<button type="button" class="btn btn-green btn-sm" onclick="markDocPaid('${d.id}')">Отметить оплаченной</button>` : ''}
-              <button type="button" class="btn btn-danger-soft btn-sm" onclick="deleteDoc('${d.id}')">Удалить</button>
-            </div>
-          </div>
-        `;
-      }).join('');
+      wrap.innerHTML = list.map(d => renderDocCard(d, true)).join('');
+    }
+
+    function triggerAttachPhoto(docId) {
+      attachingPhotoDocId = docId;
+      const input = document.getElementById('attach-photo-input');
+      input.value = '';
+      input.click();
+    }
+
+    async function handleAttachPhotoToExisting(event) {
+      const file = event.target.files && event.target.files[0];
+      const targetId = attachingPhotoDocId;
+      attachingPhotoDocId = null;
+      if (!file || !targetId) return;
+
+      const doc = state.docs.find(d => d.id === targetId);
+      if (!doc) return;
+
+      try {
+        showToast('Сжимаем и прикрепляем фото...');
+        const compressed = await compressImageFile(file, 1500, 0.78);
+        doc.photoDataUrl = compressed.dataUrl;
+        saveState();
+        renderAll();
+        showToast('Фото добавлено к документу');
+      } catch (err) {
+        showToast('Не удалось обработать фото');
+      }
     }
 
     function markDocPaid(id) {
@@ -2089,15 +2175,17 @@
       currentDocPhotoMime = 'image/jpeg';
       document.getElementById('doc-photo-input').value = '';
       document.getElementById('doc-photo-preview').classList.add('hidden');
-      document.getElementById('doc-ocr-status').textContent = 'Можно выбрать фото или заполнить вручную.';
+      document.getElementById('doc-ocr-status').textContent = 'Можно выбрать фото или заполнить вручную (фото к Z можно добавить и позже).';
 
       const typeVal = presetType === 'auto' ? 'factura' : presetType;
       document.getElementById('doc-type').value = typeVal;
       document.getElementById('doc-date').value = getTodayISO();
-      document.getElementById('doc-vendor').value = '';
+      document.getElementById('doc-vendor').value = typeVal === 'z_report' ? 'Cierre Z' : '';
       document.getElementById('doc-nif').value = '';
       document.getElementById('doc-number').value = '';
-      document.getElementById('doc-payment-method').value = 'banco';
+      document.getElementById('doc-payment-method').value = typeVal === 'z_report' ? 'efectivo' : 'banco';
+      document.getElementById('doc-cash-amount').value = '';
+      document.getElementById('doc-card-amount').value = '';
       document.getElementById('doc-is-deferred').checked = false;
       document.getElementById('doc-due-date').value = '';
       document.getElementById('doc-total').value = '';
@@ -2118,10 +2206,21 @@
 
     function onDocTypeChange() {
       const t = document.getElementById('doc-type').value;
-      document.getElementById('doc-deferred-box').classList.toggle('hidden', t === 'z_report');
-      if (t === 'z_report') {
+      const isZ = t === 'z_report';
+      document.getElementById('doc-z-split-box').classList.toggle('hidden', !isZ);
+      document.getElementById('doc-deferred-box').classList.toggle('hidden', isZ);
+      if (isZ) {
         document.getElementById('doc-is-deferred').checked = false;
         toggleDueDateInput();
+      }
+    }
+
+    function syncTotalFromZSplit() {
+      const cashPart = Number(document.getElementById('doc-cash-amount').value) || 0;
+      const cardPart = Number(document.getElementById('doc-card-amount').value) || 0;
+      if (cashPart > 0 || cardPart > 0) {
+        document.getElementById('doc-total').value = (cashPart + cardPart).toFixed(2);
+        recalcFromTotalIfEmpty();
       }
     }
 
@@ -2235,6 +2334,12 @@
         if (p.nif_vendor) document.getElementById('doc-nif').value = p.nif_vendor;
         if (p.doc_number) document.getElementById('doc-number').value = p.doc_number;
         if (p.payment_method) document.getElementById('doc-payment-method').value = p.payment_method;
+        if (typeof p.cash_amount === 'number' && p.cash_amount > 0) {
+          document.getElementById('doc-cash-amount').value = Number(p.cash_amount).toFixed(2);
+        }
+        if (typeof p.card_amount === 'number' && p.card_amount > 0) {
+          document.getElementById('doc-card-amount').value = Number(p.card_amount).toFixed(2);
+        }
 
         if (p.is_deferred) {
           document.getElementById('doc-is-deferred').checked = true;
@@ -2265,6 +2370,8 @@
       const nif = (document.getElementById('doc-nif').value || '').trim();
       const docNumber = (document.getElementById('doc-number').value || '').trim();
       const paymentMethod = document.getElementById('doc-payment-method').value;
+      const cashAmount = type === 'z_report' ? (Number(document.getElementById('doc-cash-amount').value) || 0) : 0;
+      const cardAmount = type === 'z_report' ? (Number(document.getElementById('doc-card-amount').value) || 0) : 0;
       const isDeferred = type !== 'z_report' && !!document.getElementById('doc-is-deferred').checked;
       const dueDate = isDeferred ? (document.getElementById('doc-due-date').value || null) : null;
 
@@ -2274,6 +2381,9 @@
       const iva21 = Number(document.getElementById('doc-iva-21').value) || 0;
 
       let total = Number(document.getElementById('doc-total').value) || 0;
+      if (total <= 0 && (cashAmount > 0 || cardAmount > 0)) {
+        total = cashAmount + cardAmount;
+      }
       if (total <= 0) {
         total = base10 + iva10 + base21 + iva21;
       }
@@ -2291,6 +2401,8 @@
         nif,
         docNumber,
         paymentMethod,
+        cashAmount,
+        cardAmount,
         status: isDeferred ? 'deferred' : 'paid',
         dueDate,
         vatMode: document.getElementById('doc-vat-mode').value,
@@ -2656,7 +2768,7 @@
       const photoCount = m.monthDocs.filter(d => !!d.photoDataUrl).length;
       document.getElementById('gestor-summary-box').innerHTML = `
         <div style="font-weight:700; margin-bottom:4px;">Готово к выгрузке за ${m.month}:</div>
-        <div class="muted small">• Документов в реестре: <b>${m.monthDocs.length}</b> (с прикреплёнными фото: <b>${photoCount}</b>)</div>
+        <div class="muted small">• Документов в реестре: <b>${m.monthDocs.length}</b> (с фото: <b>${photoCount}</b>, Z без фото: <b>${m.missingZPhotoCount}</b>)</div>
         <div class="muted small">• Сальдо IVA (Z − Facturas): <b>${fmtEur(m.ivaBalance)}</b> • Незачтённый IVA Tickets: <b>${fmtEur(m.unclaimedTicketIva)}</b> • Отсрочки: <b>${fmtEur(m.deferredTotal)}</b></div>
       `;
     }
@@ -2664,7 +2776,8 @@
     function buildCsvString(month, docs) {
       const header = [
         'Fecha', 'Tipo', 'Proveedor_Descripcion', 'NIF', 'Numero',
-        'Pago', 'Estado', 'Vencimiento', 'Base_10', 'IVA_10', 'Base_21', 'IVA_21', 'Total', 'Archivo_Foto'
+        'Pago', 'Efectivo', 'Tarjeta_Banco', 'Estado', 'Vencimiento',
+        'Base_10', 'IVA_10', 'Base_21', 'IVA_21', 'Total', 'Archivo_Foto'
       ].join(';');
 
       const rows = docs.map((d, idx) => {
@@ -2677,6 +2790,8 @@
           d.nif || '',
           d.docNumber || '',
           d.paymentMethod || '',
+          Number(d.cashAmount || 0).toFixed(2),
+          Number(d.cardAmount || 0).toFixed(2),
           d.status || '',
           d.dueDate || '',
           Number(d.base10 || 0).toFixed(2),
