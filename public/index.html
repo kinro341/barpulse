@@ -316,8 +316,15 @@
       gap: 10px;
     }
 
+    .quarter-grid-4 {
+      display: grid;
+      grid-template-columns: repeat(2, 1fr);
+      gap: 8px;
+      margin-top: 10px;
+    }
+
     @media (max-width: 520px) {
-      .kpi-grid-2, .kpi-grid-3 {
+      .kpi-grid-2, .kpi-grid-3, .quarter-grid-4 {
         grid-template-columns: 1fr;
       }
     }
@@ -445,8 +452,9 @@
     }
 
     .doc-item.missing-photo {
-      border-color: rgba(217, 119, 6, 0.55);
+      border-color: rgba(217, 119, 6, 0.65);
       background: #fffbeb;
+      box-shadow: inset 3px 0 0 var(--amber);
     }
 
     .doc-top {
@@ -454,6 +462,31 @@
       align-items: flex-start;
       justify-content: space-between;
       gap: 10px;
+    }
+
+    .doc-actions {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      gap: 8px;
+      justify-content: space-between;
+    }
+
+    .doc-type-switch {
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      font-size: 12px;
+      color: var(--text-muted);
+    }
+
+    .doc-type-select {
+      width: auto;
+      padding: 4px 8px;
+      font-size: 12px;
+      font-weight: 600;
+      border-radius: 9px;
+      background: var(--surface);
     }
 
     .doc-amount {
@@ -727,7 +760,7 @@
           <div class="regime-grid">
             <button type="button" class="regime-card selected" id="regime-autonomo" onclick="selectOnboardingRegime('autonomo')">
               <div style="font-weight: 700; font-size: 14px;">Autónomo</div>
-              <div class="muted small" style="margin-top: 3px;">RETA по доходу + IRPF + IVA 10%/21%</div>
+              <div class="muted small" style="margin-top: 3px;">RETA авто + IRPF + IVA 10%/21%</div>
             </button>
             <button type="button" class="regime-card" id="regime-sl" onclick="selectOnboardingRegime('sl')">
               <div style="font-weight: 700; font-size: 14px;">Sociedad Limitada (SL)</div>
@@ -769,7 +802,7 @@
           </label>
           <label style="display: flex; align-items: center; gap: 8px; font-size: 13px; cursor: pointer;">
             <input id="onb-irpf-reserve" type="checkbox" checked style="width: auto;" />
-            <span>Откладывать резерв под IRPF (20% от чистой прибыли)</span>
+            <span>Откладывать квартальный резерв под IRPF (20% от прибыли после вычета RETA)</span>
           </label>
         </div>
 
@@ -790,9 +823,9 @@
 
         <div class="card" style="background: var(--surface-2); padding: 12px; margin-bottom: 14px; box-shadow: none;">
           <div style="font-weight: 700; font-size: 13px; margin-bottom: 4px;">Что уже внутри Pulse:</div>
-          <div class="muted small">• Единый «Остаток» с учётом стартовых средств, доходов/расходов и налогового резерва</div>
-          <div class="muted small">• Точка безубыточности с учётом закупок, смен, постоянных трат и налогов</div>
-          <div class="muted small">• Квартальный учёт налогов (Q1–Q4) с ручным вводом оплаты и списанием со счёта</div>
+          <div class="muted small">• RETA и SS персонала — как ежемесячные расходы; IVA и IRPF — в квартальном блоке с переносом минусового IVA (IVA a compensar)</div>
+          <div class="muted small">• Быстрая смена типа документа в карточке и подсветка всех документов без фото</div>
+          <div class="muted small">• Сводка Q1–Q4 и сверка года (Renta / RETA) с подсказками по срокам во вкладке «Хестор»</div>
         </div>
 
         <div style="display: flex; flex-wrap: wrap; justify-content: space-between; gap: 10px;">
@@ -874,7 +907,7 @@
         <div style="display: flex; justify-content: space-between; align-items: flex-start; gap: 8px;">
           <div>
             <div style="display: flex; align-items: center; gap: 7px; flex-wrap: wrap;">
-              <span class="section-title">Налоговый резерв и квартал</span>
+              <span class="section-title">Квартальный налог и резерв</span>
               <span id="pulse-quarter-pill" class="pill blue">Q4</span>
               <span id="pulse-quarter-status-pill" class="pill amber">Не оплачен</span>
             </div>
@@ -885,20 +918,16 @@
 
         <div class="tax-rows" id="pulse-tax-breakdown-rows">
           <div class="tax-row">
-            <span>RETA (авто по доходу за мес.):</span>
-            <b id="tax-row-reta">€0</b>
-          </div>
-          <div class="tax-row">
-            <span id="tax-row-irpf-label">Резерв IRPF за квартал:</span>
+            <span id="tax-row-irpf-label">Резерв IRPF за квартал (20% после RETA):</span>
             <b id="tax-row-irpf">€0</b>
           </div>
           <div class="tax-row">
-            <span>Seguridad Social по закрытым сменам (~32%):</span>
-            <b id="tax-row-ss">€0</b>
+            <span id="tax-row-iva-label">Сальдо IVA за квартал (с учётом переноса):</span>
+            <b id="tax-row-iva">€0</b>
           </div>
           <div class="tax-row">
-            <span>Сальдо IVA за квартал (Z − Facturas):</span>
-            <b id="tax-row-iva">€0</b>
+            <span>Ежемесячно в расходах (RETA авто + SS смен):</span>
+            <b id="tax-row-monthly-obligations">€0</b>
           </div>
           <div id="tax-row-paid-wrap" class="tax-row hidden">
             <span id="tax-row-paid-label">Оплачено по кварталу:</span>
@@ -908,7 +937,7 @@
 
         <div class="quarter-footer">
           <div id="pulse-quarter-hint" class="muted small">
-            Налог квартала висит в резерве, пока не нажмёшь «Квартал оплачен».
+            RETA и SS персонала — в ежемесячных расходах. Квартальный налог висит в резерве до нажатия «Квартал оплачен».
           </div>
           <button type="button" class="btn btn-secondary btn-sm" onclick="openQuarterPayModal()">
             Квартал оплачен
@@ -1022,7 +1051,7 @@
       </section>
     </main>
 
-    <!-- TAB 4: GESTOR & CLOUD SYNC -->
+    <!-- TAB 4: GESTOR, ANNUAL RECONCILIATION & CLOUD SYNC -->
     <main id="tab-gestor" class="content hidden">
       <section class="card">
         <div class="section-head">
@@ -1054,6 +1083,31 @@
         </div>
 
         <div id="gestor-summary-box" class="mini-stat" style="margin-top: 14px;"></div>
+      </section>
+
+      <section class="card">
+        <div class="section-head">
+          <div>
+            <div id="annual-summary-title" class="section-title">Годовая сводка Q1–Q4 и сверка</div>
+            <div id="annual-dates-hint" class="muted small">
+              Закрытие года и годовые отчёты: до 1 февраля след. года · Renta и сверка RETA: апрель – 30 июня след. года
+            </div>
+          </div>
+          <span id="annual-status-pill" class="pill amber">Не сверен</span>
+        </div>
+
+        <div id="annual-quarters-grid" class="quarter-grid-4"></div>
+
+        <div id="annual-totals-box" class="mini-stat" style="margin-top: 10px;"></div>
+
+        <div class="quarter-footer">
+          <div id="annual-reconcile-hint" class="muted small">
+            В начале следующего года после расчёта хестора зафиксируйте фактический итог (доплата или возврат).
+          </div>
+          <button type="button" class="btn btn-primary btn-sm" onclick="openYearReconcileModal()">
+            Сверка года (Renta / RETA)
+          </button>
+        </div>
       </section>
 
       <section class="card">
@@ -1104,11 +1158,11 @@
         <div style="display: flex; flex-wrap: wrap; gap: 12px; margin-bottom: 14px;">
           <label style="display: flex; align-items: center; gap: 6px; font-size: 13px; cursor: pointer;">
             <input id="cfg-tarifa-plana" type="checkbox" style="width: auto;" onchange="updateBarConfig()" />
-            <span>Tarifa Plana RETA</span>
+            <span>Tarifa Plana RETA (~€86/мес)</span>
           </label>
           <label style="display: flex; align-items: center; gap: 6px; font-size: 13px; cursor: pointer;">
             <input id="cfg-irpf-reserve" type="checkbox" style="width: auto;" onchange="updateBarConfig()" />
-            <span>Резерв IRPF (20%)</span>
+            <span>Резерв IRPF (20% после RETA)</span>
           </label>
         </div>
 
@@ -1177,6 +1231,53 @@
         <div style="display: flex; gap: 8px; margin-left: auto;">
           <button type="button" class="btn btn-secondary" onclick="closeQuarterPayModal()">Отмена</button>
           <button type="button" class="btn btn-green" onclick="confirmQuarterPayment()">Квартал оплачен</button>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- MODAL: YEAR RECONCILIATION (RENTA / RETA) -->
+  <div id="year-reconcile-modal" class="modal-backdrop" onclick="if(event.target===this) closeYearReconcileModal()">
+    <div class="modal-box">
+      <div class="section-head">
+        <span id="yr-modal-title" class="section-title">Сверка года (Renta / RETA)</span>
+        <button type="button" class="btn btn-secondary btn-sm" onclick="closeYearReconcileModal()">✕</button>
+      </div>
+      <p id="yr-modal-desc" class="muted small" style="margin-top: 0;">
+        Проводится в начале следующего года: годовые отчёты до 1 февраля, декларация Renta и сверка RETA — с апреля до 30 июня. Введите фактическую доплату (например, <b>-320</b>) или возврат (например, <b>180</b>).
+      </p>
+
+      <div class="mini-stat" style="margin-bottom: 12px;">
+        <div class="muted small">Годовой ориентир доплаты IRPF: <b id="yr-estimated-hint">€0.00</b></div>
+        <div id="yr-current-hint" class="muted small" style="margin-top: 3px;"></div>
+      </div>
+
+      <div class="form-grid-2">
+        <div class="field-group">
+          <label class="field-label">Фактический итог сверки (€, «−» доплата / «+» возврат)</label>
+          <input id="yr-actual-amount" type="number" step="0.01" placeholder="Например: -250.00" />
+        </div>
+        <div class="field-group">
+          <label class="field-label">Счёт списания / зачисления</label>
+          <select id="yr-account">
+            <option value="banco">Банк (Banco)</option>
+            <option value="efectivo">Касса (Efectivo)</option>
+          </select>
+        </div>
+      </div>
+
+      <div class="field-group">
+        <label class="field-label">Комментарий хестора (опционально)</label>
+        <input id="yr-note" type="text" placeholder="Renta Modelo 100 / регулярзация RETA" />
+      </div>
+
+      <div style="display: flex; flex-wrap: wrap; justify-content: space-between; gap: 8px; margin-top: 12px;">
+        <button type="button" id="yr-clear-btn" class="btn btn-secondary btn-sm hidden" onclick="clearCurrentYearReconcile()">
+          Сбросить сверку года
+        </button>
+        <div style="display: flex; gap: 8px; margin-left: auto;">
+          <button type="button" class="btn btn-secondary" onclick="closeYearReconcileModal()">Отмена</button>
+          <button type="button" class="btn btn-green" onclick="confirmYearReconcile()">Сохранить сверку года</button>
         </div>
       </div>
     </div>
@@ -1566,7 +1667,8 @@
               ...createEmptyState(),
               ...remote,
               bar: { ...createEmptyState().bar, ...(remote.bar || {}) },
-              quarterPayments: { ...(remote.quarterPayments || {}) }
+              quarterPayments: { ...(remote.quarterPayments || {}) },
+              yearReconciliations: { ...(remote.yearReconciliations || {}) }
             };
             localStorage.setItem(STORAGE_KEY, JSON.stringify(state));
             if (state.onboarded) {
@@ -1617,6 +1719,8 @@
         return `${year}-${mm}`;
       });
       return {
+        year,
+        qNum,
         key: `${year}-Q${qNum}`,
         label: `Q${qNum} ${year}`,
         shortLabel: `Q${qNum}`,
@@ -1645,7 +1749,8 @@
         staff: [],
         shiftLogs: [],
         todayOverrides: {},
-        quarterPayments: {}
+        quarterPayments: {},
+        yearReconciliations: {}
       };
     }
 
@@ -1759,7 +1864,8 @@
         ],
         shiftLogs: [],
         todayOverrides: {},
-        quarterPayments: {}
+        quarterPayments: {},
+        yearReconciliations: {}
       };
     }
 
@@ -1772,7 +1878,8 @@
           ...createEmptyState(),
           ...parsed,
           bar: { ...createEmptyState().bar, ...(parsed.bar || {}) },
-          quarterPayments: { ...(parsed.quarterPayments || {}) }
+          quarterPayments: { ...(parsed.quarterPayments || {}) },
+          yearReconciliations: { ...(parsed.yearReconciliations || {}) }
         };
       } catch (e) {
         return createEmptyState();
@@ -1945,7 +2052,7 @@
       let ivaFacturaIn = 0;
       let unclaimedTicketIva = 0;
       let deferredTotal = 0;
-      let missingZPhotoCount = 0;
+      let missingPhotoCount = 0;
       let cashFlow = 0;
       let bankFlow = 0;
 
@@ -1954,11 +2061,11 @@
         const i10 = Number(d.iva10) || 0;
         const i21 = Number(d.iva21) || 0;
         const docIva = i10 + i21;
+        if (!d.photoDataUrl) missingPhotoCount++;
 
         if (d.type === 'z_report') {
           incomeGross += total;
           ivaOut += docIva;
-          if (!d.photoDataUrl) missingZPhotoCount++;
 
           if (d.status !== 'deferred') {
             const cashPart = Number(d.cashAmount) || 0;
@@ -2000,34 +2107,41 @@
       });
 
       const fixedMonthlyCosts = Number(state.bar.fixedMonthlyCosts) || 0;
-      const totalExpensesAll = expenseGross + staffPayTotal + staffSsTotal + fixedMonthlyCosts;
+      const prelimBeforeReta = incomeGross - (expenseGross + staffPayTotal + staffSsTotal + fixedMonthlyCosts);
+
+      let retaEstimate = 0;
+      if (state.bar.regime === 'autonomo') {
+        retaEstimate = state.bar.tarifaPlana
+          ? 86
+          : Math.min(590, Math.max(225, prelimBeforeReta > 0 ? prelimBeforeReta * 0.25 : 225));
+      }
+
+      const totalExpensesAll = expenseGross + staffPayTotal + staffSsTotal + fixedMonthlyCosts + retaEstimate;
       const netPnl = incomeGross - totalExpensesAll;
       const ivaBalance = ivaOut - ivaFacturaIn;
       const ivaPayableReserve = Math.max(0, ivaBalance);
 
-      let retaEstimate = 0;
       let irpfOrProfitTaxEstimate = 0;
-
       if (state.bar.regime === 'sl') {
         irpfOrProfitTaxEstimate = netPnl > 0 ? netPnl * 0.25 : 0;
-      } else {
-        retaEstimate = state.bar.tarifaPlana
-          ? 86
-          : Math.min(590, Math.max(225, netPnl > 0 ? netPnl * 0.25 : 225));
-        irpfOrProfitTaxEstimate =
-          state.bar.irpfReserve && netPnl > 0 ? netPnl * 0.20 : 0;
+      } else if (state.bar.irpfReserve && netPnl > 0) {
+        irpfOrProfitTaxEstimate = netPnl * 0.20;
       }
+
+      const monthlyObligationsTotal = retaEstimate + staffSsTotal;
 
       return {
         month: mStr,
         docs: mDocs,
         shifts: mShifts,
-        missingZPhotoCount,
+        missingPhotoCount,
         incomeGross,
         expenseGross,
         fixedMonthlyCosts,
         staffPayTotal,
         staffSsTotal,
+        retaEstimate,
+        monthlyObligationsTotal,
         totalExpensesAll,
         netPnl,
         ivaOut,
@@ -2035,7 +2149,6 @@
         unclaimedTicketIva,
         ivaBalance,
         ivaPayableReserve,
-        retaEstimate,
         irpfOrProfitTaxEstimate,
         cashFlow,
         bankFlow
@@ -2051,25 +2164,87 @@
 
       const m = calcMonthFinancials(month);
       const qInfo = getQuarterInfoForMonth(month);
-      const qMonthsData = qInfo.months.map((ms) => calcMonthFinancials(ms));
+      const year = qInfo.year;
 
-      let quarterIvaBalance = 0;
-      let quarterIrpfEstimate = 0;
+      // Последовательный расчёт по кварталам Q1 -> Q4 с переносом минусового сальдо IVA (IVA a compensar)
+      let carriedIvaCredit = 0;
+      const quartersBreakdown = [1, 2, 3, 4].map((qNum) => {
+        const startM = (qNum - 1) * 3 + 1;
+        const qMonths = [0, 1, 2].map((off) => `${year}-${String(startM + off).padStart(2, '0')}`);
+        const qDataList = qMonths.map((ms) => calcMonthFinancials(ms));
 
-      qMonthsData.forEach((item) => {
-        quarterIvaBalance += item.ivaBalance;
-        quarterIrpfEstimate += item.irpfOrProfitTaxEstimate;
+        const incomeGross = qDataList.reduce((acc, x) => acc + x.incomeGross, 0);
+        const netPnl = qDataList.reduce((acc, x) => acc + x.netPnl, 0);
+        const rawIvaBalance = qDataList.reduce((acc, x) => acc + x.ivaBalance, 0);
+        const carriedIn = carriedIvaCredit;
+        const netIvaAfterCarry = rawIvaBalance - carriedIn;
+
+        let quarterIvaPayable = 0;
+        let carriedOut = 0;
+        if (netIvaAfterCarry < 0) {
+          quarterIvaPayable = 0;
+          carriedOut = Math.abs(netIvaAfterCarry);
+        } else {
+          quarterIvaPayable = netIvaAfterCarry;
+          carriedOut = 0;
+        }
+        carriedIvaCredit = carriedOut;
+
+        const irpfEstimate = qDataList.reduce((acc, x) => acc + x.irpfOrProfitTaxEstimate, 0);
+        const estimatedTax = quarterIvaPayable + irpfEstimate;
+
+        const key = `${year}-Q${qNum}`;
+        const payment = (state.quarterPayments && state.quarterPayments[key]) || null;
+        const paid = Boolean(payment && payment.paid);
+
+        return {
+          qNum,
+          key,
+          label: `Q${qNum} ${year}`,
+          shortLabel: `Q${qNum}`,
+          months: qMonths,
+          incomeGross,
+          netPnl,
+          rawIvaBalance,
+          carriedIn,
+          netIvaAfterCarry,
+          quarterIvaPayable,
+          carriedOut,
+          irpfEstimate,
+          estimatedTax,
+          activeReserve: paid ? 0 : estimatedTax,
+          paid,
+          payment
+        };
       });
 
-      const estimatedQuarterTax = Math.max(0, quarterIvaBalance) + quarterIrpfEstimate;
+      const currentQuarterObj = quartersBreakdown.find((q) => q.key === qInfo.key) || quartersBreakdown[0];
+      const estimatedQuarterTax = currentQuarterObj.estimatedTax;
+      const isQuarterPaid = currentQuarterObj.paid;
+      const quarterPayment = currentQuarterObj.payment;
+      const activeQuarterTaxReserve = currentQuarterObj.activeReserve;
+      const quarterlyTaxReserve = activeQuarterTaxReserve;
 
-      const qPayment = (state.quarterPayments && state.quarterPayments[qInfo.key]) || null;
-      const isQuarterPaid = Boolean(qPayment && qPayment.paid);
-      const actualQuarterPaidAmount = isQuarterPaid ? (Number(qPayment.amount) || 0) : 0;
+      const annualIncomeGross = quartersBreakdown.reduce((acc, q) => acc + q.incomeGross, 0);
+      const annualNetPnl = quartersBreakdown.reduce((acc, q) => acc + q.netPnl, 0);
+      const annualIvaBalance = quartersBreakdown.reduce((acc, q) => acc + q.rawIvaBalance, 0);
+      const annualIrpfEstimated = quartersBreakdown.reduce((acc, q) => acc + q.irpfEstimate, 0);
+      const annualQuarterPaidTotal = quartersBreakdown.reduce(
+        (acc, q) => acc + (q.paid && q.payment ? Number(q.payment.amount) || 0 : 0),
+        0
+      );
 
-      const activeQuarterTaxReserve = isQuarterPaid ? 0 : estimatedQuarterTax;
-      const taxAndSocialReserve =
-        activeQuarterTaxReserve + m.retaEstimate + m.staffSsTotal;
+      let progressiveAnnualIrpfEstimate = 0;
+      if (state.bar.regime === 'sl') {
+        progressiveAnnualIrpfEstimate = annualNetPnl > 0 ? annualNetPnl * 0.25 : 0;
+      } else if (state.bar.irpfReserve && annualNetPnl > 0) {
+        progressiveAnnualIrpfEstimate = annualNetPnl * 0.22;
+      }
+      const annualReconcileEstimate = Math.max(0, progressiveAnnualIrpfEstimate - annualIrpfEstimated);
+
+      const yearRecKey = String(year);
+      const yearReconciliation = (state.yearReconciliations && state.yearReconciliations[yearRecKey]) || null;
+      const isYearReconciled = Boolean(yearReconciliation && yearReconciliation.reconciled);
 
       const startingCash = Number(state.bar.startingCash) || 0;
       const startingBank = Number(state.bar.startingBank) || 0;
@@ -2085,12 +2260,23 @@
         }
       });
 
-      const currentCash = startingCash + m.cashFlow - quarterCashPaid;
-      const currentBank = startingBank + m.bankFlow - quarterBankPaid;
+      let yearRecBankDelta = 0;
+      let yearRecCashDelta = 0;
+      Object.values(state.yearReconciliations || {}).forEach((yr) => {
+        if (yr && yr.reconciled) {
+          const amt = Number(yr.amount) || 0;
+          if (yr.account === 'efectivo') yearRecCashDelta += amt;
+          else yearRecBankDelta += amt;
+        }
+      });
+
+      const currentCash = startingCash + m.cashFlow - quarterCashPaid + yearRecCashDelta;
+      const currentBank = startingBank + m.bankFlow - m.retaEstimate - quarterBankPaid + yearRecBankDelta;
       const totalQuarterPaidAll = quarterBankPaid + quarterCashPaid;
+      const totalYearRecDeltaAll = yearRecBankDelta + yearRecCashDelta;
 
       const unifiedBalance =
-        startingTotal + m.netPnl - totalQuarterPaidAll - taxAndSocialReserve;
+        startingTotal + m.netPnl - totalQuarterPaidAll + totalYearRecDeltaAll - quarterlyTaxReserve;
 
       const [yStr, mStr] = month.split('-').map(Number);
       const daysInMonth = yStr && mStr ? new Date(yStr, mStr, 0).getDate() : 30;
@@ -2098,8 +2284,8 @@
         m.fixedMonthlyCosts +
         m.staffPayTotal +
         m.staffSsTotal +
-        m.expenseGross +
         m.retaEstimate +
+        m.expenseGross +
         m.irpfOrProfitTaxEstimate +
         m.ivaPayableReserve;
       const breakEvenDaily = breakEvenMonthly / daysInMonth;
@@ -2113,15 +2299,25 @@
         monthDocs: m.docs,
         monthShifts: m.shifts,
         quarter: qInfo,
-        quarterIvaBalance,
-        quarterIrpfEstimate,
+        currentQuarterObj,
+        quartersBreakdown,
+        quarterIvaBalance: currentQuarterObj.quarterIvaPayable,
+        quarterIrpfEstimate: currentQuarterObj.irpfEstimate,
         estimatedQuarterTax,
         isQuarterPaid,
-        quarterPayment: qPayment,
-        actualQuarterPaidAmount,
+        quarterPayment,
         activeQuarterTaxReserve,
-        retaOrTaxEstimate: activeQuarterTaxReserve + m.retaEstimate,
-        taxAndSocialReserve,
+        quarterlyTaxReserve,
+        year,
+        annualIncomeGross,
+        annualNetPnl,
+        annualIvaBalance,
+        annualIrpfEstimated,
+        annualQuarterPaidTotal,
+        progressiveAnnualIrpfEstimate,
+        annualReconcileEstimate,
+        yearReconciliation,
+        isYearReconciled,
         deferredTotal: m.docs
           .filter((d) => d.type !== 'z_report' && d.status === 'deferred')
           .reduce((acc, d) => acc + (Number(d.total) || 0), 0),
@@ -2152,7 +2348,10 @@
         accountSelect.value = q.quarterPayment.account || 'banco';
         reopenBtn.classList.remove('hidden');
       } else {
-        paidHintEl.textContent = `Месяцы квартала: ${q.quarter.months.join(', ')}`;
+        const carryNote = q.currentQuarterObj && q.currentQuarterObj.carriedIn > 0
+          ? ` • Учтён перенос IVA: -${fmtEur(q.currentQuarterObj.carriedIn)}`
+          : '';
+        paidHintEl.textContent = `Месяцы квартала: ${q.quarter.months.join(', ')}${carryNote}`;
         amountInput.value = q.estimatedQuarterTax > 0 ? q.estimatedQuarterTax.toFixed(2) : '';
         accountSelect.value = 'banco';
         reopenBtn.classList.add('hidden');
@@ -2201,6 +2400,84 @@
       showToast(`Отметка оплаты для ${latestQuarterInfo.quarter.label} снята`);
     }
 
+    function openYearReconcileModal() {
+      if (!latestQuarterInfo) return;
+      const y = latestQuarterInfo.year;
+      const nextYear = y + 1;
+      document.getElementById('yr-modal-title').textContent = `Сверка ${y} года (Renta / RETA)`;
+      document.getElementById('yr-modal-desc').innerHTML =
+        `Сроки сверки за ${y} год: годовые отчёты — <b>до 1 февраля ${nextYear}</b>; декларация Renta (Modelo 100) и регулярзация RETA — <b>апрель – 30 июня ${nextYear}</b>. Укажите фактический итог от хестора: со знаком «−» при доплате или «+» при возврате.`;
+      document.getElementById('yr-estimated-hint').textContent = fmtEur(latestQuarterInfo.annualReconcileEstimate);
+
+      const hintEl = document.getElementById('yr-current-hint');
+      const clearBtn = document.getElementById('yr-clear-btn');
+      const amtInput = document.getElementById('yr-actual-amount');
+      const accInput = document.getElementById('yr-account');
+      const noteInput = document.getElementById('yr-note');
+
+      if (latestQuarterInfo.isYearReconciled && latestQuarterInfo.yearReconciliation) {
+        const yr = latestQuarterInfo.yearReconciliation;
+        const signStr = Number(yr.amount) > 0 ? `+${fmtEur(yr.amount)} (возврат)` : `${fmtEur(yr.amount)} (доплата)`;
+        hintEl.textContent = `Зафиксировано: ${signStr} • ${yr.account === 'efectivo' ? 'Касса' : 'Банк'} (${yr.reconciledAt || ''})`;
+        amtInput.value = Number(yr.amount || 0).toFixed(2);
+        accInput.value = yr.account || 'banco';
+        noteInput.value = yr.note || '';
+        clearBtn.classList.remove('hidden');
+      } else {
+        hintEl.textContent = `Уплачено квартальных авансов за ${y}: ${fmtEur(latestQuarterInfo.annualQuarterPaidTotal)}`;
+        amtInput.value = latestQuarterInfo.annualReconcileEstimate > 0
+          ? (-latestQuarterInfo.annualReconcileEstimate).toFixed(2)
+          : '';
+        accInput.value = 'banco';
+        noteInput.value = `Renta / RETA ${y}`;
+        clearBtn.classList.add('hidden');
+      }
+
+      document.getElementById('year-reconcile-modal').classList.add('open');
+    }
+
+    function closeYearReconcileModal() {
+      document.getElementById('year-reconcile-modal').classList.remove('open');
+    }
+
+    function confirmYearReconcile() {
+      if (!latestQuarterInfo) return;
+      const rawAmt = Number(document.getElementById('yr-actual-amount').value);
+      if (Number.isNaN(rawAmt)) {
+        showToast('Введите корректную сумму сверки');
+        return;
+      }
+      const account = document.getElementById('yr-account').value || 'banco';
+      const note = (document.getElementById('yr-note').value || '').trim();
+      const yKey = String(latestQuarterInfo.year);
+
+      if (!state.yearReconciliations) state.yearReconciliations = {};
+      state.yearReconciliations[yKey] = {
+        reconciled: true,
+        amount: Number(rawAmt.toFixed(2)),
+        account,
+        note,
+        reconciledAt: getTodayISO()
+      };
+
+      saveState();
+      closeYearReconcileModal();
+      renderAll();
+      showToast(`Сверка за ${yKey} год сохранена (${fmtEur(rawAmt)})`);
+    }
+
+    function clearCurrentYearReconcile() {
+      if (!latestQuarterInfo) return;
+      const yKey = String(latestQuarterInfo.year);
+      if (state.yearReconciliations && state.yearReconciliations[yKey]) {
+        delete state.yearReconciliations[yKey];
+      }
+      saveState();
+      closeYearReconcileModal();
+      renderAll();
+      showToast(`Сверка за ${yKey} год сброшена`);
+    }
+
     function renderAll() {
       const m = computeMetrics();
       latestQuarterInfo = m;
@@ -2242,22 +2519,29 @@
         qStatusPill.className = 'pill amber';
       }
 
-      document.getElementById('pulse-tax-reserve').textContent = fmtSmartEur(m.taxAndSocialReserve);
+      document.getElementById('pulse-tax-reserve').textContent = fmtSmartEur(m.quarterlyTaxReserve);
+      const carrySuffix = m.currentQuarterObj && m.currentQuarterObj.carriedIn > 0
+        ? ` · перенос IVA -${fmtSmartEur(m.currentQuarterObj.carriedIn)}`
+        : '';
       document.getElementById('pulse-tax-model-sub').textContent =
         b.regime === 'sl'
-          ? `Модель SL · ${m.quarter.label} (${m.quarter.months.join(', ')})`
-          : `Модель Autónomo · ${m.quarter.label} (${m.quarter.months.join(', ')})`;
+          ? `Модель SL · ${m.quarter.label} (${m.quarter.months.join(', ')})${carrySuffix}`
+          : `Модель Autónomo · ${m.quarter.label} (${m.quarter.months.join(', ')})${carrySuffix}`;
 
-      document.getElementById('tax-row-reta').textContent = fmtSmartEur(m.retaEstimate);
       document.getElementById('tax-row-irpf-label').textContent =
         b.regime === 'sl'
-          ? `Налог на прибыль SL за ${m.quarter.shortLabel}:`
-          : `Резерв IRPF за ${m.quarter.shortLabel}:`;
+          ? `Налог на прибыль SL за ${m.quarter.shortLabel} (25%):`
+          : `Резерв IRPF за ${m.quarter.shortLabel} (20% после RETA):`;
       document.getElementById('tax-row-irpf').textContent =
         m.isQuarterPaid ? '€0 (оплачен)' : fmtSmartEur(m.quarterIrpfEstimate);
-      document.getElementById('tax-row-ss').textContent = fmtSmartEur(m.staffSsTotal);
+      document.getElementById('tax-row-iva-label').textContent =
+        m.currentQuarterObj && m.currentQuarterObj.carriedIn > 0
+          ? `Сальдо IVA за ${m.quarter.shortLabel} (с учётом переноса):`
+          : `Сальдо IVA за ${m.quarter.shortLabel} (Z − Facturas):`;
       document.getElementById('tax-row-iva').textContent =
         m.isQuarterPaid ? '€0 (оплачен)' : fmtSmartEur(m.quarterIvaBalance);
+      document.getElementById('tax-row-monthly-obligations').textContent =
+        `${fmtSmartEur(m.monthlyObligationsTotal)} (RETA ${fmtSmartEur(m.retaEstimate)} + SS ${fmtSmartEur(m.staffSsTotal)})`;
 
       const paidRow = document.getElementById('tax-row-paid-wrap');
       if (m.isQuarterPaid && m.quarterPayment) {
@@ -2270,8 +2554,8 @@
       }
 
       document.getElementById('pulse-quarter-hint').textContent = m.isQuarterPaid
-        ? `${m.quarter.label} оплачен — квартальный резерв снят, списано ${fmtEur(m.quarterPayment.amount)}.`
-        : `Ориентир за ${m.quarter.label}: ${fmtEur(m.estimatedQuarterTax)}. Висит до нажатия «Квартал оплачен».`;
+        ? `${m.quarter.label} оплачен — квартальный резерв снят, списано ${fmtEur(m.quarterPayment.amount)}. RETA и SS в расходах месяца.`
+        : `Ориентир за ${m.quarter.label}: ${fmtEur(m.estimatedQuarterTax)}. RETA и SS идут в ежемесячных расходах.`;
 
       document.getElementById('pulse-unclaimed-ticket-iva').textContent = fmtEur(m.unclaimedTicketIva, 2);
 
@@ -2279,9 +2563,10 @@
         <div>• Выручка (Cierre Z): <b>${fmtEur(m.incomeGross)}</b></div>
         <div>• Фактуры и чеки расходов: <b>-${fmtEur(m.expenseGross)}</b></div>
         <div>• Постоянные расходы за месяц: <b>-${fmtEur(m.fixedMonthlyCosts)}</b></div>
+        <div>• RETA (авторасчёт за месяц): <b>-${fmtEur(m.retaEstimate)}</b></div>
         <div>• Закрытые смены (оплата + премии): <b>-${fmtEur(m.staffPayTotal)}</b></div>
-        <div>• Seguridad Social (~32% от базы): <b>-${fmtEur(m.staffSsTotal)}</b></div>
-        <div>• Активный налоговый резерв: <b>-${fmtEur(m.taxAndSocialReserve)}</b></div>
+        <div>• Seguridad Social персонала (~32%): <b>-${fmtEur(m.staffSsTotal)}</b></div>
+        <div>• Активный квартальный налоговый резерв (${m.quarter.shortLabel}): <b>-${fmtEur(m.quarterlyTaxReserve)}</b></div>
         <div style="margin-top: 6px; padding-top: 6px; border-top: 1px solid var(--border);">
           Месячная точка безубыточности (все расходы + налоги): <b>${fmtEur(m.breakEvenMonthly)}</b> (${fmtEur(m.breakEvenDaily)}/день)
         </div>
@@ -2311,22 +2596,35 @@
       return d.paymentMethod === 'efectivo' ? 'Касса' : 'Банк';
     }
 
+    function changeDocType(docId, newType) {
+      const doc = state.docs.find(d => d.id === docId);
+      if (!doc) return;
+      doc.type = newType;
+      if (newType === 'z_report') {
+        doc.status = 'paid';
+        doc.dueDate = null;
+      }
+      saveState();
+      renderAll();
+      const labelMap = { z_report: 'Cierre Z', factura: 'Factura', ticket: 'Ticket' };
+      showToast(`Тип изменён на ${labelMap[newType] || newType}`);
+    }
+
     function renderDocCard(d, showActions = true) {
       const ivaSum = (Number(d.iva10) || 0) + (Number(d.iva21) || 0);
       const isMissingPhoto = !d.photoDataUrl;
-      const isZMissingPhoto = d.type === 'z_report' && isMissingPhoto;
 
       return `
-        <div class="doc-item ${isZMissingPhoto ? 'missing-photo' : ''}">
+        <div class="doc-item ${isMissingPhoto ? 'missing-photo' : ''}">
           <div class="doc-top">
             <div>
               <div style="display:flex; align-items:center; gap:6px; flex-wrap:wrap;">
                 ${docTypeBadge(d)}
                 <span style="font-weight:700; font-size:14px;">${escapeHtml(d.vendor || 'Документ')}</span>
-                ${d.status === 'deferred' ? `<span class="pill amber">Отсрочка${d.dueDate ? ' до ' + d.dueDate : ''}</span>` : ''}
+                ${d.status === 'deferred' && d.type !== 'z_report' ? `<span class="pill amber">Отсрочка${d.dueDate ? ' до ' + d.dueDate : ''}</span>` : ''}
                 ${d.photoDataUrl
                   ? '<span class="pill blue">Фото</span>'
-                  : `<span class="pill ${isZMissingPhoto ? 'amber' : ''}">Без фото</span>`}
+                  : '<span class="pill amber">Нет фото</span>'}
               </div>
               <div class="muted small" style="margin-top:4px;">
                 ${d.date || ''} • ${formatPaymentMeta(d)} • IVA: ${fmtEur(ivaSum)}
@@ -2338,12 +2636,22 @@
             </div>
           </div>
           ${showActions ? `
-            <div style="display:flex; flex-wrap:wrap; gap:8px; justify-content:flex-end;">
-              <button type="button" class="btn btn-secondary btn-sm" onclick="triggerAttachPhoto('${d.id}')">
-                ${d.photoDataUrl ? 'Заменить фото' : '+ Фото'}
-              </button>
-              ${d.status === 'deferred' ? `<button type="button" class="btn btn-green btn-sm" onclick="markDocPaid('${d.id}')">Отметить оплаченной</button>` : ''}
-              <button type="button" class="btn btn-danger-soft btn-sm" onclick="deleteDoc('${d.id}')">Удалить</button>
+            <div class="doc-actions">
+              <label class="doc-type-switch">
+                <span>Тип:</span>
+                <select class="doc-type-select" aria-label="Тип документа" onchange="changeDocType('${d.id}', this.value)">
+                  <option value="z_report" ${d.type === 'z_report' ? 'selected' : ''}>Cierre Z</option>
+                  <option value="factura" ${d.type === 'factura' ? 'selected' : ''}>Factura</option>
+                  <option value="ticket" ${d.type === 'ticket' ? 'selected' : ''}>Ticket</option>
+                </select>
+              </label>
+              <div style="display:flex; flex-wrap:wrap; gap:8px; justify-content:flex-end;">
+                <button type="button" class="btn btn-secondary btn-sm" onclick="triggerAttachPhoto('${d.id}')">
+                  ${d.photoDataUrl ? 'Заменить фото' : '+ Фото'}
+                </button>
+                ${d.status === 'deferred' && d.type !== 'z_report' ? `<button type="button" class="btn btn-green btn-sm" onclick="markDocPaid('${d.id}')">Отметить оплаченной</button>` : ''}
+                <button type="button" class="btn btn-danger-soft btn-sm" onclick="deleteDoc('${d.id}')">Удалить</button>
+              </div>
             </div>
           ` : ''}
         </div>
@@ -2375,7 +2683,7 @@
 
       let list = m.monthDocs.slice().reverse();
       if (docFilter === 'deferred') {
-        list = list.filter(d => d.status === 'deferred');
+        list = list.filter(d => d.status === 'deferred' && d.type !== 'z_report');
       } else if (docFilter === 'missing_photo') {
         list = list.filter(d => !d.photoDataUrl);
       } else if (docFilter !== 'all') {
@@ -2440,7 +2748,7 @@
       currentDocPhotoMime = 'image/jpeg';
       document.getElementById('doc-photo-input').value = '';
       document.getElementById('doc-photo-preview').classList.add('hidden');
-      document.getElementById('doc-ocr-status').textContent = 'Можно выбрать фото или заполнить вручную (фото к Z можно добавить и позже).';
+      document.getElementById('doc-ocr-status').textContent = 'Можно выбрать фото или заполнить вручную (документы без фото подсвечиваются в списке).';
 
       const typeVal = presetType === 'auto' ? 'factura' : presetType;
       document.getElementById('doc-type').value = typeVal;
@@ -3053,9 +3361,59 @@
       const photoCount = m.monthDocs.filter(d => d.photoDataUrl && d.photoDataUrl.startsWith('data:image')).length;
       document.getElementById('gestor-summary-box').innerHTML = `
         <div style="font-weight:700; margin-bottom:4px;">Готово к выгрузке за ${m.month}:</div>
-        <div class="muted small">• Документов в реестре: <b>${m.monthDocs.length}</b> (с фото: <b>${photoCount}</b>, Z без фото: <b>${m.missingZPhotoCount}</b>)</div>
+        <div class="muted small">• Документов в реестре: <b>${m.monthDocs.length}</b> (с фото: <b>${photoCount}</b>, без фото: <b>${m.missingPhotoCount}</b>)</div>
         <div class="muted small">• Сальдо IVA (Z − Facturas): <b>${fmtEur(m.ivaBalance)}</b> • Незачтённый IVA Tickets: <b>${fmtEur(m.unclaimedTicketIva)}</b> • Отсрочки: <b>${fmtEur(m.deferredTotal)}</b></div>
       `;
+
+      const nextYear = m.year + 1;
+      document.getElementById('annual-summary-title').textContent = `Годовая сводка ${m.year} (Q1–Q4) и сверка`;
+      document.getElementById('annual-dates-hint').innerHTML =
+        `Отчёты за год и 4-й кв.: <b>до 1 февр. ${nextYear}</b> · Renta (Modelo 100) и сверка RETA: <b>апр. – 30 июня ${nextYear}</b>`;
+
+      const statusPill = document.getElementById('annual-status-pill');
+      if (m.isYearReconciled) {
+        statusPill.textContent = 'Сверен';
+        statusPill.className = 'pill green';
+      } else {
+        statusPill.textContent = `До 30 июня ${nextYear}`;
+        statusPill.className = 'pill amber';
+      }
+
+      document.getElementById('annual-quarters-grid').innerHTML = m.quartersBreakdown.map((q) => `
+        <div class="mini-stat">
+          <div style="display:flex; justify-content:space-between; align-items:center; gap:6px; margin-bottom:4px;">
+            <span style="font-weight:700; font-size:13px;">${q.shortLabel} (${q.months.join(', ')})</span>
+            <span class="pill ${q.paid ? 'green' : 'amber'}" style="font-size:10px;">
+              ${q.paid ? 'Оплачен' : 'Не оплачен'}
+            </span>
+          </div>
+          <div class="muted small">Z: <b>${fmtSmartEur(q.incomeGross)}</b> · IVA+IRPF: <b>${fmtSmartEur(q.estimatedTax)}</b></div>
+          ${q.carriedIn > 0
+            ? `<div class="small" style="color:var(--blue); margin-top:2px;">Перенос IVA: <b>-${fmtEur(q.carriedIn)}</b></div>`
+            : ''}
+          ${q.paid && q.payment
+            ? `<div class="small" style="color:var(--green); margin-top:2px;">Списано: <b>${fmtEur(q.payment.amount)}</b></div>`
+            : ''}
+        </div>
+      `).join('');
+
+      let yrText = '';
+      if (m.isYearReconciled && m.yearReconciliation) {
+        const amt = Number(m.yearReconciliation.amount) || 0;
+        const labelAmt = amt > 0 ? `+${fmtEur(amt)} (возврат)` : `${fmtEur(amt)} (доплата)`;
+        yrText = `• Факт сверки ${m.year}: <b>${labelAmt}</b> (${m.yearReconciliation.account === 'efectivo' ? 'Касса' : 'Банк'})`;
+      } else {
+        yrText = `• Ориентир доплаты по шкале Renta: <b>${fmtEur(m.annualReconcileEstimate)}</b>`;
+      }
+
+      document.getElementById('annual-totals-box').innerHTML = `
+        <div class="muted small">• Итого за ${m.year} год: выручка Z <b>${fmtSmartEur(m.annualIncomeGross)}</b> · результат после ежемесячных трат/RETA/SS: <b>${fmtSmartEur(m.annualNetPnl)}</b></div>
+        <div class="muted small">• Оплачено по кварталам: <b>${fmtEur(m.annualQuarterPaidTotal)}</b> ${yrText}</div>
+      `;
+
+      document.getElementById('annual-reconcile-hint').innerHTML = m.isYearReconciled
+        ? `Сверка за ${m.year} год зафиксирована (${m.yearReconciliation.reconciledAt || ''}).`
+        : `Когда сдадите Renta и получите итог по RETA (апрель–июнь ${nextYear}), нажмите «Сверка года».`;
     }
 
     function buildCsvString(month, docs) {
