@@ -383,6 +383,17 @@
       color: var(--text);
     }
 
+    .quarter-footer {
+      margin-top: 12px;
+      padding-top: 12px;
+      border-top: 1px dashed var(--border);
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 10px;
+      flex-wrap: wrap;
+    }
+
     .ticket-iva-banner {
       background: var(--amber-bg);
       border: 1px solid var(--amber-border);
@@ -484,6 +495,18 @@
       display: flex;
       flex-direction: column;
       gap: 10px;
+    }
+
+    .staff-month-box {
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: 11px;
+      padding: 9px 11px;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 10px;
+      flex-wrap: wrap;
     }
 
     .days-row {
@@ -769,7 +792,7 @@
           <div style="font-weight: 700; font-size: 13px; margin-bottom: 4px;">Что уже внутри Pulse:</div>
           <div class="muted small">• Единый «Остаток» с учётом стартовых средств, доходов/расходов и налогового резерва</div>
           <div class="muted small">• Точка безубыточности с учётом закупок, смен, постоянных трат и налогов</div>
-          <div class="muted small">• Разделение выручки Cierre Z на наличные и карту, дозагрузка фото и ZIP для хестора</div>
+          <div class="muted small">• Квартальный учёт налогов (Q1–Q4) с ручным вводом оплаты и списанием со счёта</div>
         </div>
 
         <div style="display: flex; flex-wrap: wrap; justify-content: space-between; gap: 10px;">
@@ -850,19 +873,23 @@
       <section class="card">
         <div style="display: flex; justify-content: space-between; align-items: flex-start; gap: 8px;">
           <div>
-            <div class="section-title">Налоговый резерв и квоты</div>
-            <div id="pulse-tax-model-sub" class="muted small">Модель Autónomo · Авто-RETA + IRPF + IVA</div>
+            <div style="display: flex; align-items: center; gap: 7px; flex-wrap: wrap;">
+              <span class="section-title">Налоговый резерв и квартал</span>
+              <span id="pulse-quarter-pill" class="pill blue">Q4</span>
+              <span id="pulse-quarter-status-pill" class="pill amber">Не оплачен</span>
+            </div>
+            <div id="pulse-tax-model-sub" class="muted small" style="margin-top: 3px;">Модель Autónomo · Квартал Q4</div>
           </div>
           <div id="pulse-tax-reserve" style="font-size: 18px; font-weight: 800; color: var(--accent);">€0</div>
         </div>
 
         <div class="tax-rows" id="pulse-tax-breakdown-rows">
           <div class="tax-row">
-            <span>RETA (авто по доходу):</span>
+            <span>RETA (авто по доходу за мес.):</span>
             <b id="tax-row-reta">€0</b>
           </div>
           <div class="tax-row">
-            <span id="tax-row-irpf-label">Резерв IRPF (Modelo 130):</span>
+            <span id="tax-row-irpf-label">Резерв IRPF за квартал:</span>
             <b id="tax-row-irpf">€0</b>
           </div>
           <div class="tax-row">
@@ -870,9 +897,22 @@
             <b id="tax-row-ss">€0</b>
           </div>
           <div class="tax-row">
-            <span>Сальдо IVA к уплате (Z − Facturas):</span>
+            <span>Сальдо IVA за квартал (Z − Facturas):</span>
             <b id="tax-row-iva">€0</b>
           </div>
+          <div id="tax-row-paid-wrap" class="tax-row hidden">
+            <span id="tax-row-paid-label">Оплачено по кварталу:</span>
+            <b id="tax-row-paid-val" style="color: var(--green);">€0</b>
+          </div>
+        </div>
+
+        <div class="quarter-footer">
+          <div id="pulse-quarter-hint" class="muted small">
+            Налог квартала висит в резерве, пока не нажмёшь «Квартал оплачен».
+          </div>
+          <button type="button" class="btn btn-secondary btn-sm" onclick="openQuarterPayModal()">
+            Квартал оплачен
+          </button>
         </div>
       </section>
 
@@ -950,7 +990,7 @@
         <div class="section-head">
           <div>
             <div class="section-title">Команда и недельный график (Пн–Вс)</div>
-            <div class="muted small">Повторяется каждую неделю автоматически • Без календаря на месяц</div>
+            <div class="muted small">Повторяется каждую неделю автоматически • Зарплата считается за выбранный месяц</div>
           </div>
           <button type="button" class="btn btn-primary btn-sm" onclick="openStaffModal(null)">+ Сотрудник</button>
         </div>
@@ -961,7 +1001,7 @@
             <div id="staff-today-count" class="mini-stat-val">0 чел.</div>
           </div>
           <div class="mini-stat">
-            <div class="mini-stat-label">Закрыто смен (оплаты+премии)</div>
+            <div class="mini-stat-label">Зарплаты за мес. (факт)</div>
             <div id="staff-closed-pay" class="mini-stat-val">€0.00</div>
           </div>
           <div class="mini-stat">
@@ -1098,6 +1138,48 @@
         </button>
       </div>
     </nav>
+  </div>
+
+  <!-- MODAL: QUARTER TAX PAYMENT -->
+  <div id="quarter-pay-modal" class="modal-backdrop" onclick="if(event.target===this) closeQuarterPayModal()">
+    <div class="modal-box">
+      <div class="section-head">
+        <span id="quarter-pay-title" class="section-title">Оплата налогов квартала</span>
+        <button type="button" class="btn btn-secondary btn-sm" onclick="closeQuarterPayModal()">✕</button>
+      </div>
+      <p id="quarter-pay-desc" class="muted small" style="margin-top: 0;">
+        Расчётный налог — лишь ориентир. Введите фактическую сумму, которую списали при оплате квартала, чтобы снять квартальный резерв и списать деньги со счёта.
+      </p>
+
+      <div class="mini-stat" style="margin-bottom: 12px;">
+        <div class="muted small">Ориентир по кварталу: <b id="qp-estimated-hint">€0.00</b></div>
+        <div id="qp-current-paid-hint" class="muted small" style="margin-top: 3px;"></div>
+      </div>
+
+      <div class="form-grid-2">
+        <div class="field-group">
+          <label class="field-label">Фактически списанная сумма (€)</label>
+          <input id="qp-actual-amount" type="number" step="0.01" placeholder="0.00" />
+        </div>
+        <div class="field-group">
+          <label class="field-label">Счёт списания</label>
+          <select id="qp-account">
+            <option value="banco">Банк (Banco)</option>
+            <option value="efectivo">Касса (Efectivo)</option>
+          </select>
+        </div>
+      </div>
+
+      <div style="display: flex; flex-wrap: wrap; justify-content: space-between; gap: 8px; margin-top: 12px;">
+        <button type="button" id="qp-reopen-btn" class="btn btn-secondary btn-sm hidden" onclick="reopenCurrentQuarter()">
+          Снять отметку оплаты
+        </button>
+        <div style="display: flex; gap: 8px; margin-left: auto;">
+          <button type="button" class="btn btn-secondary" onclick="closeQuarterPayModal()">Отмена</button>
+          <button type="button" class="btn btn-green" onclick="confirmQuarterPayment()">Квартал оплачен</button>
+        </div>
+      </div>
+    </div>
   </div>
 
   <!-- MODAL: ADD DOCUMENT + AI OCR -->
@@ -1363,6 +1445,7 @@
     let currentDocPhotoDataUrl = null;
     let currentDocPhotoMime = 'image/jpeg';
     let cloudPushTimer = null;
+    let latestQuarterInfo = null;
 
     function getOrCreateVenueId() {
       try {
@@ -1482,7 +1565,8 @@
             state = {
               ...createEmptyState(),
               ...remote,
-              bar: { ...createEmptyState().bar, ...(remote.bar || {}) }
+              bar: { ...createEmptyState().bar, ...(remote.bar || {}) },
+              quarterPayments: { ...(remote.quarterPayments || {}) }
             };
             localStorage.setItem(STORAGE_KEY, JSON.stringify(state));
             if (state.onboarded) {
@@ -1522,6 +1606,24 @@
       return getTodayISO().slice(0, 7);
     }
 
+    function getQuarterInfoForMonth(monthStr) {
+      const [yStr, mStr] = (monthStr || getCurrentMonthISO()).split('-').map(Number);
+      const year = yStr || new Date().getFullYear();
+      const m = mStr || 1;
+      const qNum = Math.floor((m - 1) / 3) + 1;
+      const startMonthNum = (qNum - 1) * 3 + 1;
+      const months = [0, 1, 2].map((offset) => {
+        const mm = String(startMonthNum + offset).padStart(2, '0');
+        return `${year}-${mm}`;
+      });
+      return {
+        key: `${year}-Q${qNum}`,
+        label: `Q${qNum} ${year}`,
+        shortLabel: `Q${qNum}`,
+        months
+      };
+    }
+
     function createEmptyState() {
       const month = getCurrentMonthISO();
       return {
@@ -1542,7 +1644,8 @@
         docs: [],
         staff: [],
         shiftLogs: [],
-        todayOverrides: {}
+        todayOverrides: {},
+        quarterPayments: {}
       };
     }
 
@@ -1655,7 +1758,8 @@
           }
         ],
         shiftLogs: [],
-        todayOverrides: {}
+        todayOverrides: {},
+        quarterPayments: {}
       };
     }
 
@@ -1664,7 +1768,12 @@
         const raw = localStorage.getItem(STORAGE_KEY) || localStorage.getItem('barpulse_state_v1');
         if (!raw) return createEmptyState();
         const parsed = JSON.parse(raw);
-        return { ...createEmptyState(), ...parsed, bar: { ...createEmptyState().bar, ...(parsed.bar || {}) } };
+        return {
+          ...createEmptyState(),
+          ...parsed,
+          bar: { ...createEmptyState().bar, ...(parsed.bar || {}) },
+          quarterPayments: { ...(parsed.quarterPayments || {}) }
+        };
       } catch (e) {
         return createEmptyState();
       }
@@ -1826,15 +1935,9 @@
       document.getElementById('net-breakdown-banner').classList.toggle('hidden', !show);
     }
 
-    function computeMetrics() {
-      const month =
-        document.getElementById('month-picker')?.value ||
-        state.selectedMonth ||
-        getCurrentMonthISO();
-      state.selectedMonth = month;
-
-      const monthDocs = state.docs.filter((d) => (d.date || '').startsWith(month));
-      const monthShifts = state.shiftLogs.filter((s) => (s.date || '').startsWith(month));
+    function calcMonthFinancials(mStr) {
+      const mDocs = state.docs.filter((d) => (d.date || '').startsWith(mStr));
+      const mShifts = state.shiftLogs.filter((s) => (s.date || '').startsWith(mStr));
 
       let incomeGross = 0;
       let expenseGross = 0;
@@ -1843,11 +1946,10 @@
       let unclaimedTicketIva = 0;
       let deferredTotal = 0;
       let missingZPhotoCount = 0;
-
       let cashFlow = 0;
       let bankFlow = 0;
 
-      monthDocs.forEach((d) => {
+      mDocs.forEach((d) => {
         const total = Number(d.total) || 0;
         const i10 = Number(d.iva10) || 0;
         const i21 = Number(d.iva21) || 0;
@@ -1889,7 +1991,7 @@
 
       let staffPayTotal = 0;
       let staffSsTotal = 0;
-      monthShifts.forEach((s) => {
+      mShifts.forEach((s) => {
         const pay = (Number(s.baseWage) || 0) + (Number(s.bonus) || 0);
         const ss = Number(s.ssCost) || 0;
         staffPayTotal += pay;
@@ -1898,16 +2000,8 @@
       });
 
       const fixedMonthlyCosts = Number(state.bar.fixedMonthlyCosts) || 0;
-      const startingCash = Number(state.bar.startingCash) || 0;
-      const startingBank = Number(state.bar.startingBank) || 0;
-      const startingTotal = startingCash + startingBank;
-
-      const currentCash = startingCash + cashFlow;
-      const currentBank = startingBank + bankFlow;
-
       const totalExpensesAll = expenseGross + staffPayTotal + staffSsTotal + fixedMonthlyCosts;
       const netPnl = incomeGross - totalExpensesAll;
-
       const ivaBalance = ivaOut - ivaFacturaIn;
       const ivaPayableReserve = Math.max(0, ivaBalance);
 
@@ -1924,30 +2018,10 @@
           state.bar.irpfReserve && netPnl > 0 ? netPnl * 0.20 : 0;
       }
 
-      const retaOrTaxEstimate = retaEstimate + irpfOrProfitTaxEstimate;
-      const taxAndSocialReserve = ivaPayableReserve + retaOrTaxEstimate + staffSsTotal;
-      const unifiedBalance = startingTotal + netPnl - taxAndSocialReserve;
-
-      const [yStr, mStr] = month.split('-').map(Number);
-      const daysInMonth = yStr && mStr ? new Date(yStr, mStr, 0).getDate() : 30;
-      const breakEvenMonthly =
-        fixedMonthlyCosts +
-        staffPayTotal +
-        staffSsTotal +
-        expenseGross +
-        retaEstimate +
-        irpfOrProfitTaxEstimate +
-        ivaPayableReserve;
-      const breakEvenDaily = breakEvenMonthly / daysInMonth;
-      const breakEvenCoveragePct =
-        breakEvenMonthly > 0
-          ? Math.min(100, Math.max(0, Math.round((incomeGross / breakEvenMonthly) * 100)))
-          : 100;
-
       return {
-        month,
-        monthDocs,
-        monthShifts,
+        month: mStr,
+        docs: mDocs,
+        shifts: mShifts,
         missingZPhotoCount,
         incomeGross,
         expenseGross,
@@ -1963,9 +2037,94 @@
         ivaPayableReserve,
         retaEstimate,
         irpfOrProfitTaxEstimate,
-        retaOrTaxEstimate,
+        cashFlow,
+        bankFlow
+      };
+    }
+
+    function computeMetrics() {
+      const month =
+        document.getElementById('month-picker')?.value ||
+        state.selectedMonth ||
+        getCurrentMonthISO();
+      state.selectedMonth = month;
+
+      const m = calcMonthFinancials(month);
+      const qInfo = getQuarterInfoForMonth(month);
+      const qMonthsData = qInfo.months.map((ms) => calcMonthFinancials(ms));
+
+      let quarterIvaBalance = 0;
+      let quarterIrpfEstimate = 0;
+
+      qMonthsData.forEach((item) => {
+        quarterIvaBalance += item.ivaBalance;
+        quarterIrpfEstimate += item.irpfOrProfitTaxEstimate;
+      });
+
+      const estimatedQuarterTax = Math.max(0, quarterIvaBalance) + quarterIrpfEstimate;
+
+      const qPayment = (state.quarterPayments && state.quarterPayments[qInfo.key]) || null;
+      const isQuarterPaid = Boolean(qPayment && qPayment.paid);
+      const actualQuarterPaidAmount = isQuarterPaid ? (Number(qPayment.amount) || 0) : 0;
+
+      const activeQuarterTaxReserve = isQuarterPaid ? 0 : estimatedQuarterTax;
+      const taxAndSocialReserve =
+        activeQuarterTaxReserve + m.retaEstimate + m.staffSsTotal;
+
+      const startingCash = Number(state.bar.startingCash) || 0;
+      const startingBank = Number(state.bar.startingBank) || 0;
+      const startingTotal = startingCash + startingBank;
+
+      let quarterBankPaid = 0;
+      let quarterCashPaid = 0;
+      Object.values(state.quarterPayments || {}).forEach((qp) => {
+        if (qp && qp.paid) {
+          const amt = Number(qp.amount) || 0;
+          if (qp.account === 'efectivo') quarterCashPaid += amt;
+          else quarterBankPaid += amt;
+        }
+      });
+
+      const currentCash = startingCash + m.cashFlow - quarterCashPaid;
+      const currentBank = startingBank + m.bankFlow - quarterBankPaid;
+      const totalQuarterPaidAll = quarterBankPaid + quarterCashPaid;
+
+      const unifiedBalance =
+        startingTotal + m.netPnl - totalQuarterPaidAll - taxAndSocialReserve;
+
+      const [yStr, mStr] = month.split('-').map(Number);
+      const daysInMonth = yStr && mStr ? new Date(yStr, mStr, 0).getDate() : 30;
+      const breakEvenMonthly =
+        m.fixedMonthlyCosts +
+        m.staffPayTotal +
+        m.staffSsTotal +
+        m.expenseGross +
+        m.retaEstimate +
+        m.irpfOrProfitTaxEstimate +
+        m.ivaPayableReserve;
+      const breakEvenDaily = breakEvenMonthly / daysInMonth;
+      const breakEvenCoveragePct =
+        breakEvenMonthly > 0
+          ? Math.min(100, Math.max(0, Math.round((m.incomeGross / breakEvenMonthly) * 100)))
+          : 100;
+
+      return {
+        ...m,
+        monthDocs: m.docs,
+        monthShifts: m.shifts,
+        quarter: qInfo,
+        quarterIvaBalance,
+        quarterIrpfEstimate,
+        estimatedQuarterTax,
+        isQuarterPaid,
+        quarterPayment: qPayment,
+        actualQuarterPaidAmount,
+        activeQuarterTaxReserve,
+        retaOrTaxEstimate: activeQuarterTaxReserve + m.retaEstimate,
         taxAndSocialReserve,
-        deferredTotal,
+        deferredTotal: m.docs
+          .filter((d) => d.type !== 'z_report' && d.status === 'deferred')
+          .reduce((acc, d) => acc + (Number(d.total) || 0), 0),
         currentCash,
         currentBank,
         startingTotal,
@@ -1976,8 +2135,75 @@
       };
     }
 
+    function openQuarterPayModal() {
+      if (!latestQuarterInfo) return;
+      const q = latestQuarterInfo;
+      document.getElementById('quarter-pay-title').textContent = `Оплата налогов • ${q.quarter.label}`;
+      document.getElementById('qp-estimated-hint').textContent = fmtEur(q.estimatedQuarterTax);
+
+      const paidHintEl = document.getElementById('qp-current-paid-hint');
+      const reopenBtn = document.getElementById('qp-reopen-btn');
+      const amountInput = document.getElementById('qp-actual-amount');
+      const accountSelect = document.getElementById('qp-account');
+
+      if (q.isQuarterPaid && q.quarterPayment) {
+        paidHintEl.textContent = `Уже оплачен: ${fmtEur(q.quarterPayment.amount)} (${q.quarterPayment.account === 'efectivo' ? 'Касса' : 'Банк'}, ${q.quarterPayment.paidAt || ''})`;
+        amountInput.value = Number(q.quarterPayment.amount || 0).toFixed(2);
+        accountSelect.value = q.quarterPayment.account || 'banco';
+        reopenBtn.classList.remove('hidden');
+      } else {
+        paidHintEl.textContent = `Месяцы квартала: ${q.quarter.months.join(', ')}`;
+        amountInput.value = q.estimatedQuarterTax > 0 ? q.estimatedQuarterTax.toFixed(2) : '';
+        accountSelect.value = 'banco';
+        reopenBtn.classList.add('hidden');
+      }
+
+      document.getElementById('quarter-pay-modal').classList.add('open');
+    }
+
+    function closeQuarterPayModal() {
+      document.getElementById('quarter-pay-modal').classList.remove('open');
+    }
+
+    function confirmQuarterPayment() {
+      if (!latestQuarterInfo) return;
+      const amount = Number(document.getElementById('qp-actual-amount').value);
+      if (Number.isNaN(amount) || amount < 0) {
+        showToast('Введите корректную сумму оплаты');
+        return;
+      }
+      const account = document.getElementById('qp-account').value || 'banco';
+      const qKey = latestQuarterInfo.quarter.key;
+
+      if (!state.quarterPayments) state.quarterPayments = {};
+      state.quarterPayments[qKey] = {
+        paid: true,
+        amount: Number(amount.toFixed(2)),
+        account,
+        paidAt: getTodayISO()
+      };
+
+      saveState();
+      closeQuarterPayModal();
+      renderAll();
+      showToast(`${latestQuarterInfo.quarter.label} отмечен оплаченным (${fmtEur(amount)})`);
+    }
+
+    function reopenCurrentQuarter() {
+      if (!latestQuarterInfo) return;
+      const qKey = latestQuarterInfo.quarter.key;
+      if (state.quarterPayments && state.quarterPayments[qKey]) {
+        delete state.quarterPayments[qKey];
+      }
+      saveState();
+      closeQuarterPayModal();
+      renderAll();
+      showToast(`Отметка оплаты для ${latestQuarterInfo.quarter.label} снята`);
+    }
+
     function renderAll() {
       const m = computeMetrics();
+      latestQuarterInfo = m;
       const b = state.bar;
 
       document.getElementById('header-bar-name').textContent = b.name || 'Bar El Puerto';
@@ -2006,18 +2232,46 @@
       document.getElementById('pulse-bank').textContent = fmtSmartEur(m.currentBank);
       document.getElementById('pulse-deferred').textContent = fmtSmartEur(m.deferredTotal);
 
+      document.getElementById('pulse-quarter-pill').textContent = m.quarter.shortLabel;
+      const qStatusPill = document.getElementById('pulse-quarter-status-pill');
+      if (m.isQuarterPaid) {
+        qStatusPill.textContent = 'Оплачен';
+        qStatusPill.className = 'pill green';
+      } else {
+        qStatusPill.textContent = 'Не оплачен';
+        qStatusPill.className = 'pill amber';
+      }
+
       document.getElementById('pulse-tax-reserve').textContent = fmtSmartEur(m.taxAndSocialReserve);
       document.getElementById('pulse-tax-model-sub').textContent =
         b.regime === 'sl'
-          ? 'Модель SL · Налог на прибыль + SS + IVA'
-          : 'Модель Autónomo · Авто-RETA + IRPF + IVA';
+          ? `Модель SL · ${m.quarter.label} (${m.quarter.months.join(', ')})`
+          : `Модель Autónomo · ${m.quarter.label} (${m.quarter.months.join(', ')})`;
 
       document.getElementById('tax-row-reta').textContent = fmtSmartEur(m.retaEstimate);
       document.getElementById('tax-row-irpf-label').textContent =
-        b.regime === 'sl' ? 'Налог на прибыль SL (25%):' : 'Резерв IRPF (Modelo 130):';
-      document.getElementById('tax-row-irpf').textContent = fmtSmartEur(m.irpfOrProfitTaxEstimate);
+        b.regime === 'sl'
+          ? `Налог на прибыль SL за ${m.quarter.shortLabel}:`
+          : `Резерв IRPF за ${m.quarter.shortLabel}:`;
+      document.getElementById('tax-row-irpf').textContent =
+        m.isQuarterPaid ? '€0 (оплачен)' : fmtSmartEur(m.quarterIrpfEstimate);
       document.getElementById('tax-row-ss').textContent = fmtSmartEur(m.staffSsTotal);
-      document.getElementById('tax-row-iva').textContent = fmtSmartEur(m.ivaBalance);
+      document.getElementById('tax-row-iva').textContent =
+        m.isQuarterPaid ? '€0 (оплачен)' : fmtSmartEur(m.quarterIvaBalance);
+
+      const paidRow = document.getElementById('tax-row-paid-wrap');
+      if (m.isQuarterPaid && m.quarterPayment) {
+        paidRow.classList.remove('hidden');
+        document.getElementById('tax-row-paid-label').textContent =
+          `Списано за ${m.quarter.label} (${m.quarterPayment.account === 'efectivo' ? 'Касса' : 'Банк'}):`;
+        document.getElementById('tax-row-paid-val').textContent = `-${fmtEur(m.quarterPayment.amount)}`;
+      } else {
+        paidRow.classList.add('hidden');
+      }
+
+      document.getElementById('pulse-quarter-hint').textContent = m.isQuarterPaid
+        ? `${m.quarter.label} оплачен — квартальный резерв снят, списано ${fmtEur(m.quarterPayment.amount)}.`
+        : `Ориентир за ${m.quarter.label}: ${fmtEur(m.estimatedQuarterTax)}. Висит до нажатия «Квартал оплачен».`;
 
       document.getElementById('pulse-unclaimed-ticket-iva').textContent = fmtEur(m.unclaimedTicketIva, 2);
 
@@ -2027,7 +2281,7 @@
         <div>• Постоянные расходы за месяц: <b>-${fmtEur(m.fixedMonthlyCosts)}</b></div>
         <div>• Закрытые смены (оплата + премии): <b>-${fmtEur(m.staffPayTotal)}</b></div>
         <div>• Seguridad Social (~32% от базы): <b>-${fmtEur(m.staffSsTotal)}</b></div>
-        <div>• Налоговый резерв (RETA/налог + SS + IVA к уплате): <b>-${fmtEur(m.taxAndSocialReserve)}</b></div>
+        <div>• Активный налоговый резерв: <b>-${fmtEur(m.taxAndSocialReserve)}</b></div>
         <div style="margin-top: 6px; padding-top: 6px; border-top: 1px solid var(--border);">
           Месячная точка безубыточности (все расходы + налоги): <b>${fmtEur(m.breakEvenMonthly)}</b> (${fmtEur(m.breakEvenDaily)}/день)
         </div>
@@ -2518,6 +2772,14 @@
           if (todayInfo.working) todayCount++;
           const alreadyClosedToday = state.shiftLogs.some(l => l.staffId === s.id && l.date === today);
 
+          const memberLogs = m.monthShifts.filter(
+            l => l.staffId === s.id || (!l.staffId && l.staffName === s.name)
+          );
+          const monthBaseWage = memberLogs.reduce((acc, l) => acc + (Number(l.baseWage) || 0), 0);
+          const monthBonus = memberLogs.reduce((acc, l) => acc + (Number(l.bonus) || 0), 0);
+          const monthPay = monthBaseWage + monthBonus;
+          const monthHours = memberLogs.reduce((acc, l) => acc + (Number(l.hours) || 0), 0);
+
           return `
             <div class="staff-card">
               <div class="doc-top">
@@ -2538,6 +2800,18 @@
                   </div>
                 </div>
               </div>
+
+              <div class="staff-month-box">
+                <div class="small">
+                  <span class="muted">За ${m.month}:</span>
+                  <b>${memberLogs.length} смен</b>
+                  ${monthHours > 0 ? `<span class="muted">(${monthHours} ч.)</span>` : ''}
+                </div>
+                <div style="font-weight:800; font-size:15px; color:var(--green);">
+                  ${fmtSmartEur(monthBaseWage)} + ${fmtSmartEur(monthBonus)} = ${fmtSmartEur(monthPay)}
+                </div>
+              </div>
+
               <div style="display:flex; flex-wrap:wrap; gap:6px; justify-content:flex-end;">
                 ${todayInfo.working && !alreadyClosedToday
                   ? `<button type="button" class="btn btn-green btn-sm" onclick="openTodayShiftModal('${s.id}')">Время сегодня / Закрыть</button>`
