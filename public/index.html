@@ -3,30 +3,46 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
-  <meta name="theme-color" content="#090c12" />
-  <title>BarPulse — Пульс бара и налоги Испании</title>
+  <meta name="theme-color" content="#0b1220" />
+  <meta name="apple-mobile-web-app-capable" content="yes" />
+  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
+  <meta name="apple-mobile-web-app-title" content="Pulse" />
+  <link rel="manifest" href="/manifest.json" />
+  <link rel="apple-touch-icon" href="/icon-192.png" />
+  <title>Pulse — Пульс бара и налоги Испании</title>
   <script src="https://cdn.jsdelivr.net/npm/jszip@3.10.1/dist/jszip.min.js"></script>
   <style>
     :root {
-      --bg: #090c12;
-      --surface: #111622;
-      --surface-2: #171e2e;
-      --surface-3: #1e273c;
-      --border: #27324a;
-      --border-soft: rgba(255, 255, 255, 0.08);
-      --text: #f3f6fc;
-      --text-muted: #8c98b2;
-      --text-dim: #64708a;
-      --accent: #3b82f6;
-      --accent-soft: rgba(59, 130, 246, 0.14);
-      --green: #10b981;
-      --green-soft: rgba(16, 185, 129, 0.14);
-      --amber: #f59e0b;
-      --amber-soft: rgba(245, 158, 11, 0.14);
-      --red: #ef4444;
-      --red-soft: rgba(239, 68, 68, 0.14);
-      --radius: 16px;
-      --radius-sm: 11px;
+      --bg: #f3f5f8;
+      --surface: #ffffff;
+      --surface-2: #f8fafc;
+      --surface-3: #f1f5f9;
+      --hero-bg: #0c1322;
+      --hero-card: #141e33;
+      --border: #e2e8f0;
+      --border-soft: rgba(15, 23, 42, 0.07);
+      --text: #0f172a;
+      --text-muted: #64748b;
+      --text-dim: #94a3b8;
+      --accent: #d95d27;
+      --accent-hover: #c24e1b;
+      --accent-soft: #fff3ed;
+      --accent-border: rgba(217, 93, 39, 0.25);
+      --green: #16a34a;
+      --green-bright: #34d399;
+      --green-btn: #388e5a;
+      --green-soft: #ecfdf5;
+      --amber: #d97706;
+      --amber-bg: #fef9c3;
+      --amber-border: #fde047;
+      --red: #dc2626;
+      --red-soft: #fef2f2;
+      --blue: #2563eb;
+      --blue-soft: #eff6ff;
+      --radius: 18px;
+      --radius-sm: 12px;
+      --shadow-sm: 0 2px 8px rgba(15, 23, 42, 0.04);
+      --shadow-md: 0 8px 24px rgba(15, 23, 42, 0.08);
     }
 
     * {
@@ -56,25 +72,26 @@
     }
 
     input, select, textarea {
-      background: var(--surface-2);
+      background: var(--surface);
       border: 1px solid var(--border);
       border-radius: var(--radius-sm);
       padding: 10px 12px;
       font-size: 14px;
       width: 100%;
       outline: none;
-      transition: border-color 0.15s ease;
+      transition: border-color 0.15s ease, box-shadow 0.15s ease;
     }
 
     input:focus, select:focus, textarea:focus {
       border-color: var(--accent);
+      box-shadow: 0 0 0 3px rgba(217, 93, 39, 0.12);
     }
 
     .app-shell {
       max-width: 720px;
       margin: 0 auto;
       min-height: 100vh;
-      padding-bottom: 92px;
+      padding-bottom: 94px;
     }
 
     /* Onboarding */
@@ -87,9 +104,9 @@
     .onb-card {
       background: var(--surface);
       border: 1px solid var(--border);
-      border-radius: 20px;
-      padding: 22px 18px;
-      box-shadow: 0 20px 50px rgba(0, 0, 0, 0.45);
+      border-radius: 22px;
+      padding: 24px 20px;
+      box-shadow: var(--shadow-md);
     }
 
     .onb-steps {
@@ -135,9 +152,9 @@
       position: sticky;
       top: 0;
       z-index: 20;
-      background: rgba(9, 12, 18, 0.86);
+      background: rgba(255, 255, 255, 0.92);
       backdrop-filter: blur(14px);
-      border-bottom: 1px solid var(--border-soft);
+      border-bottom: 1px solid var(--border);
       padding: 12px 16px;
       display: flex;
       align-items: center;
@@ -146,73 +163,82 @@
     }
 
     .bar-title {
-      font-size: 16px;
-      font-weight: 700;
+      font-size: 18px;
+      font-weight: 800;
+      letter-spacing: -0.02em;
       display: flex;
       align-items: center;
       gap: 8px;
+      color: var(--text);
     }
 
     .pill {
       display: inline-flex;
       align-items: center;
       gap: 5px;
-      padding: 3px 8px;
+      padding: 3px 9px;
       border-radius: 999px;
       font-size: 11px;
-      font-weight: 600;
-      background: var(--surface-2);
+      font-weight: 700;
+      background: var(--surface-3);
       border: 1px solid var(--border);
       color: var(--text-muted);
     }
 
-    .pill.green { background: var(--green-soft); color: #34d399; border-color: rgba(16, 185, 129, 0.28); }
-    .pill.amber { background: var(--amber-soft); color: #fbbf24; border-color: rgba(245, 158, 11, 0.28); }
-    .pill.red { background: var(--red-soft); color: #f87171; border-color: rgba(239, 68, 68, 0.28); }
-    .pill.blue { background: var(--accent-soft); color: #60a5fa; border-color: rgba(59, 130, 246, 0.28); }
+    .pill.green { background: var(--green-soft); color: var(--green); border-color: rgba(22, 163, 74, 0.25); }
+    .pill.amber { background: #fef3c7; color: #b45309; border-color: rgba(217, 119, 6, 0.25); }
+    .pill.red { background: var(--red-soft); color: var(--red); border-color: rgba(220, 38, 38, 0.25); }
+    .pill.orange { background: var(--accent-soft); color: var(--accent); border-color: var(--accent-border); }
+    .pill.blue { background: var(--blue-soft); color: var(--blue); border-color: rgba(37, 99, 235, 0.22); }
+    .pill.dark-badge { background: rgba(255, 255, 255, 0.12); color: #e2e8f0; border-color: rgba(255, 255, 255, 0.16); }
 
     .btn {
       display: inline-flex;
       align-items: center;
       justify-content: center;
       gap: 6px;
-      padding: 10px 14px;
+      padding: 11px 16px;
       border-radius: var(--radius-sm);
       font-size: 13px;
-      font-weight: 600;
+      font-weight: 700;
       transition: all 0.15s ease;
     }
 
     .btn-primary {
       background: var(--accent);
       color: #fff;
+      box-shadow: 0 2px 8px rgba(217, 93, 39, 0.28);
     }
 
-    .btn-primary:hover { filter: brightness(1.08); }
+    .btn-primary:hover { background: var(--accent-hover); }
 
     .btn-secondary {
-      background: var(--surface-2);
+      background: var(--surface);
       border: 1px solid var(--border);
       color: var(--text);
+      box-shadow: var(--shadow-sm);
     }
 
-    .btn-secondary:hover { background: var(--surface-3); }
+    .btn-secondary:hover { background: var(--surface-2); }
 
     .btn-green {
-      background: var(--green);
-      color: #04130d;
+      background: var(--green-btn);
+      color: #ffffff;
+      box-shadow: 0 2px 8px rgba(56, 142, 90, 0.25);
     }
+
+    .btn-green:hover { filter: brightness(1.05); }
 
     .btn-danger-soft {
       background: var(--red-soft);
-      color: #fca5a5;
-      border: 1px solid rgba(239, 68, 68, 0.25);
+      color: var(--red);
+      border: 1px solid rgba(220, 38, 38, 0.22);
     }
 
     .btn-sm {
-      padding: 6px 10px;
+      padding: 6px 11px;
       font-size: 12px;
-      border-radius: 9px;
+      border-radius: 10px;
     }
 
     /* Main Content */
@@ -228,34 +254,63 @@
       border: 1px solid var(--border);
       border-radius: var(--radius);
       padding: 16px;
+      box-shadow: var(--shadow-sm);
     }
 
+    /* Hero Dark Card like Prototype */
     .hero-balance-card {
-      background: linear-gradient(155deg, #131c31 0%, #0f1523 55%, #111827 100%);
-      border: 1px solid rgba(59, 130, 246, 0.3);
-      border-radius: 20px;
-      padding: 18px;
+      background: var(--hero-bg);
+      color: #ffffff;
+      border-radius: 22px;
+      padding: 20px;
+      box-shadow: 0 12px 28px rgba(12, 19, 34, 0.18);
     }
 
     .hero-label {
       font-size: 12px;
-      color: var(--text-muted);
+      color: #94a3b8;
       text-transform: uppercase;
-      letter-spacing: 0.05em;
-      font-weight: 600;
+      letter-spacing: 0.06em;
+      font-weight: 700;
     }
 
     .hero-value {
-      font-size: 34px;
+      font-size: 40px;
       font-weight: 800;
-      letter-spacing: -0.02em;
-      margin: 4px 0 8px;
+      letter-spacing: -0.03em;
+      margin: 6px 0 6px;
+      line-height: 1.1;
+    }
+
+    .hero-breakeven {
+      font-size: 13px;
+      color: #cbd5e1;
+      margin-bottom: 14px;
+    }
+
+    .hero-breakeven b {
+      color: #ffffff;
+    }
+
+    .hero-footer-strip {
+      display: flex;
+      flex-wrap: wrap;
+      justify-content: space-between;
+      gap: 8px;
+      padding-top: 12px;
+      border-top: 1px solid rgba(255, 255, 255, 0.1);
+      font-size: 12px;
+      color: #94a3b8;
+    }
+
+    .hero-footer-strip b {
+      color: #f8fafc;
     }
 
     .kpi-grid-2 {
       display: grid;
       grid-template-columns: repeat(2, 1fr);
-      gap: 10px;
+      gap: 12px;
     }
 
     .kpi-grid-3 {
@@ -270,22 +325,32 @@
       }
     }
 
+    .kpi-card {
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: var(--radius);
+      padding: 15px;
+      box-shadow: var(--shadow-sm);
+    }
+
     .mini-stat {
       background: var(--surface-2);
-      border: 1px solid var(--border-soft);
+      border: 1px solid var(--border);
       border-radius: 13px;
       padding: 12px;
     }
 
     .mini-stat-label {
-      font-size: 11px;
+      font-size: 12px;
+      font-weight: 600;
       color: var(--text-muted);
       margin-bottom: 4px;
     }
 
     .mini-stat-val {
-      font-size: 17px;
-      font-weight: 700;
+      font-size: 22px;
+      font-weight: 800;
+      letter-spacing: -0.02em;
     }
 
     .clickable-stat {
@@ -299,6 +364,41 @@
       transform: translateY(-1px);
     }
 
+    /* Tax breakdown table inside card */
+    .tax-rows {
+      display: flex;
+      flex-direction: column;
+      gap: 8px;
+      margin-top: 12px;
+      padding-top: 12px;
+      border-top: 1px solid var(--border);
+    }
+
+    .tax-row {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      font-size: 13px;
+      color: #334155;
+    }
+
+    .tax-row b {
+      font-weight: 700;
+      color: var(--text);
+    }
+
+    /* Yellow unclaimed ticket IVA banner */
+    .ticket-iva-banner {
+      background: var(--amber-bg);
+      border: 1px solid var(--amber-border);
+      border-radius: var(--radius);
+      padding: 14px 16px;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 12px;
+    }
+
     .section-head {
       display: flex;
       align-items: center;
@@ -310,26 +410,27 @@
     .section-title {
       font-size: 15px;
       font-weight: 700;
+      color: var(--text);
     }
 
     .muted { color: var(--text-muted); font-size: 13px; }
     .small { font-size: 12px; }
 
-    .quick-actions {
+    .quick-actions-2 {
       display: grid;
-      grid-template-columns: repeat(3, 1fr);
-      gap: 8px;
+      grid-template-columns: 1fr 1fr;
+      gap: 10px;
     }
 
-    @media (max-width: 520px) {
-      .quick-actions {
+    @media (max-width: 480px) {
+      .quick-actions-2 {
         grid-template-columns: 1fr;
       }
     }
 
     .doc-item {
       background: var(--surface-2);
-      border: 1px solid var(--border-soft);
+      border: 1px solid var(--border);
       border-radius: 13px;
       padding: 12px;
       display: flex;
@@ -359,7 +460,7 @@
     }
 
     .chip {
-      padding: 6px 11px;
+      padding: 6px 12px;
       border-radius: 999px;
       font-size: 12px;
       font-weight: 600;
@@ -377,7 +478,7 @@
 
     .staff-card {
       background: var(--surface-2);
-      border: 1px solid var(--border-soft);
+      border: 1px solid var(--border);
       border-radius: 14px;
       padding: 12px;
       display: flex;
@@ -406,7 +507,7 @@
     .day-btn.active {
       background: var(--accent-soft);
       border-color: var(--accent);
-      color: #93c5fd;
+      color: var(--accent);
     }
 
     .per-day-grid {
@@ -422,7 +523,7 @@
       gap: 8px;
       align-items: center;
       background: var(--surface);
-      border: 1px solid var(--border-soft);
+      border: 1px solid var(--border);
       border-radius: 10px;
       padding: 8px;
     }
@@ -434,14 +535,14 @@
       }
     }
 
-    /* Bottom Nav */
+    /* Bottom Nav like Prototype */
     .bottom-nav {
       position: fixed;
       bottom: 0;
       left: 0;
       right: 0;
       z-index: 25;
-      background: rgba(11, 15, 24, 0.94);
+      background: rgba(255, 255, 255, 0.96);
       backdrop-filter: blur(16px);
       border-top: 1px solid var(--border);
       display: flex;
@@ -453,7 +554,8 @@
       max-width: 720px;
       display: grid;
       grid-template-columns: repeat(4, 1fr);
-      padding: 6px 8px calc(6px + env(safe-area-inset-bottom));
+      gap: 6px;
+      padding: 6px 10px calc(6px + env(safe-area-inset-bottom));
     }
 
     .nav-btn {
@@ -462,15 +564,16 @@
       align-items: center;
       justify-content: center;
       gap: 3px;
-      padding: 6px 4px;
-      border-radius: 10px;
+      padding: 7px 4px;
+      border-radius: 12px;
       color: var(--text-muted);
       font-size: 11px;
-      font-weight: 600;
+      font-weight: 700;
+      transition: all 0.15s ease;
     }
 
     .nav-btn.active {
-      color: #60a5fa;
+      color: var(--accent);
       background: var(--accent-soft);
     }
 
@@ -479,7 +582,7 @@
       position: fixed;
       inset: 0;
       z-index: 50;
-      background: rgba(0, 0, 0, 0.72);
+      background: rgba(15, 23, 42, 0.55);
       backdrop-filter: blur(4px);
       display: none;
       align-items: flex-end;
@@ -504,9 +607,9 @@
       overflow-y: auto;
       background: var(--surface);
       border: 1px solid var(--border);
-      border-radius: 20px;
-      padding: 18px;
-      box-shadow: 0 24px 60px rgba(0, 0, 0, 0.65);
+      border-radius: 22px;
+      padding: 20px;
+      box-shadow: 0 24px 60px rgba(15, 23, 42, 0.25);
     }
 
     .form-grid-2 {
@@ -533,14 +636,14 @@
       left: 50%;
       transform: translateX(-50%);
       z-index: 70;
-      background: #172554;
-      border: 1px solid #3b82f6;
-      color: #eff6ff;
-      padding: 9px 14px;
+      background: var(--hero-bg);
+      border: 1px solid rgba(255, 255, 255, 0.15);
+      color: #ffffff;
+      padding: 9px 16px;
       border-radius: 999px;
       font-size: 12px;
       font-weight: 600;
-      box-shadow: 0 10px 25px rgba(0, 0, 0, 0.45);
+      box-shadow: 0 10px 25px rgba(15, 23, 42, 0.28);
       display: none;
       max-width: 92vw;
       text-align: center;
@@ -555,7 +658,7 @@
       max-height: 180px;
       object-fit: contain;
       border-radius: 10px;
-      background: #090c12;
+      background: var(--surface-2);
       border: 1px solid var(--border);
       margin-top: 8px;
     }
@@ -576,13 +679,13 @@
       </div>
 
       <div id="onb-step-1">
-        <div class="pill blue" style="margin-bottom: 8px;">BarPulse • Испания</div>
+        <div class="pill orange" style="margin-bottom: 8px;">Pulse • Испания</div>
         <h2 style="margin: 0 0 6px; font-size: 21px;">Быстрый старт за 30 секунд</h2>
         <p class="muted" style="margin: 0 0 14px;">Укажите режим работы заведения в Испании и стартовые остатки — всё остальное можно уточнить позже.</p>
 
         <div class="field-group">
           <label class="field-label">Название бара / кафе</label>
-          <input id="onb-name" type="text" placeholder="Например: Jazz House Bar" />
+          <input id="onb-name" type="text" placeholder="Например: Bar El Puerto" />
         </div>
 
         <div class="form-grid-2">
@@ -627,7 +730,7 @@
           </div>
           <div class="field-group">
             <label class="field-label">Стартовый банк (€)</label>
-            <input id="onb-bank" type="number" step="0.01" value="3200" />
+            <input id="onb-bank" type="number" step="0.01" value="4000" />
           </div>
         </div>
 
@@ -636,7 +739,7 @@
           <input id="onb-fixed" type="number" step="0.01" value="1400" />
         </div>
 
-        <div id="onb-autonomo-opts" class="card" style="background: var(--surface-2); padding: 12px; margin-bottom: 12px;">
+        <div id="onb-autonomo-opts" class="card" style="background: var(--surface-2); padding: 12px; margin-bottom: 12px; box-shadow: none;">
           <label style="display: flex; align-items: center; gap: 8px; font-size: 13px; cursor: pointer; margin-bottom: 8px;">
             <input id="onb-tarifa-plana" type="checkbox" style="width: auto;" />
             <span>Tarifa Plana (льготная квота RETA ~€86/мес вместо расчётной по доходу)</span>
@@ -662,17 +765,17 @@
           <input id="onb-gestor-email" type="email" placeholder="gestoria@ejemplo.es" />
         </div>
 
-        <div class="card" style="background: var(--surface-2); padding: 12px; margin-bottom: 14px;">
-          <div style="font-weight: 700; font-size: 13px; margin-bottom: 4px;">Что уже внутри:</div>
+        <div class="card" style="background: var(--surface-2); padding: 12px; margin-bottom: 14px; box-shadow: none;">
+          <div style="font-weight: 700; font-size: 13px; margin-bottom: 4px;">Что уже внутри Pulse:</div>
           <div class="muted small">• Единый «Остаток» с учётом стартовых средств, доходов/расходов и налогового резерва</div>
-          <div class="muted small">• Гибкий недельный график смен (Пн–Вс, своё время по дням, без календаря на месяц)</div>
+          <div class="muted small">• Точка безубыточности и детальная разбивка по RETA, IRPF, SS и IVA</div>
           <div class="muted small">• Распознавание чеков, фактур и Cierre Z по фото + выгрузка ZIP для хестора</div>
         </div>
 
         <div style="display: flex; flex-wrap: wrap; justify-content: space-between; gap: 10px;">
           <button type="button" class="btn btn-secondary" onclick="goToOnboardingStep(2)">← Назад</button>
           <div style="display: flex; gap: 8px;">
-            <button type="button" class="btn btn-secondary" onclick="loadDemoAndEnter()">Загрузить демо-данные бара</button>
+            <button type="button" class="btn btn-secondary" onclick="loadDemoAndEnter()">Загрузить демо-данные</button>
             <button type="button" class="btn btn-green" onclick="finishOnboarding()">Начать с чистого листа</button>
           </div>
         </div>
@@ -685,13 +788,13 @@
     <header class="topbar">
       <div>
         <div class="bar-title">
-          <span id="header-bar-name">BarPulse</span>
-          <span id="header-regime-pill" class="pill blue">AUTÓNOMO</span>
+          <span id="header-bar-name">Bar El Puerto</span>
+          <span id="header-regime-pill" class="pill orange">AUTÓNOMO</span>
         </div>
-        <div id="header-sub" class="muted small">Alicante • Остаток и налоги</div>
+        <div id="header-sub" class="muted small">Alicante • NIF B03987111</div>
       </div>
       <div style="display: flex; align-items: center; gap: 8px;">
-        <input id="month-picker" type="month" style="width: auto; padding: 6px 10px; font-size: 12px;" onchange="renderAll()" />
+        <input id="month-picker" type="month" style="width: auto; padding: 6px 9px; font-size: 12px;" onchange="renderAll()" />
         <button type="button" class="btn btn-primary btn-sm" onclick="openDocModal('auto')">+ Документ</button>
       </div>
     </header>
@@ -700,55 +803,90 @@
     <main id="tab-pulse" class="content">
       <section class="hero-balance-card">
         <div style="display: flex; justify-content: space-between; align-items: center; gap: 8px;">
-          <span class="hero-label">Остаток (свободно после налогов и резервов)</span>
-          <span id="pulse-status-pill" class="pill green">В плюсе</span>
+          <span class="hero-label">ОСТАТОК</span>
+          <span id="pulse-status-pill" class="pill dark-badge">После трат и налогов</span>
         </div>
-        <div id="pulse-net-balance" class="hero-value">€0.00</div>
-        <div id="pulse-formula-note" class="muted small">
-          Стартовые (Касса + Банк) + (Доходы − Расходы) − Налоговый резерв и взносы
+        <div id="pulse-net-balance" class="hero-value" style="color: var(--green-bright);">€0</div>
+        <div id="pulse-breakeven-line" class="hero-breakeven">
+          Точка безубыточности: <b>€0 / день</b> (0% покрыто)
+        </div>
+        <div class="hero-footer-strip">
+          <span>Старт: <b id="hero-start-val">€0</b></span>
+          <span>Доходы − расходы: <b id="hero-pnl-val">€0</b></span>
+          <span>Налоги и SS: <b id="hero-tax-val" style="color: #fbbf24;">-€0</b></span>
         </div>
       </section>
 
       <div class="kpi-grid-2">
-        <button type="button" class="mini-stat clickable-stat" onclick="switchTab('docs', { showNetBreakdown: true })">
-          <div class="mini-stat-label">Доходы минус расходы →</div>
-          <div id="pulse-net-pnl" class="mini-stat-val">€0.00</div>
-          <div id="pulse-pnl-sub" class="muted small" style="margin-top: 3px;">Доходы €0 • Расходы €0</div>
+        <button type="button" class="kpi-card clickable-stat" onclick="switchTab('docs', { showNetBreakdown: true })">
+          <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 6px;">
+            <span class="mini-stat-label" style="margin: 0; color: var(--text);">Доходы минус расходы</span>
+            <span style="color: var(--accent); font-weight: 700;">→</span>
+          </div>
+          <div id="pulse-net-pnl" class="mini-stat-val" style="color: var(--green);">€0</div>
+          <div id="pulse-pnl-sub" class="muted small" style="margin-top: 6px;">
+            Z: <b style="color: var(--green);">€0</b> · Траты: <b style="color: var(--red);">€0</b>
+          </div>
         </button>
 
-        <div class="mini-stat">
-          <div class="mini-stat-label">Налоговый резерв и взносы</div>
-          <div id="pulse-tax-reserve" class="mini-stat-val" style="color: #fbbf24;">€0.00</div>
-          <div id="pulse-tax-sub" class="muted small" style="margin-top: 3px;">IVA / RETA / IRPF</div>
-        </div>
-      </div>
-
-      <div class="kpi-grid-3">
-        <div class="mini-stat">
-          <div class="mini-stat-label">Касса (Efectivo)</div>
-          <div id="pulse-cash" class="mini-stat-val">€0.00</div>
-        </div>
-        <div class="mini-stat">
-          <div class="mini-stat-label">Банк (Banco)</div>
-          <div id="pulse-bank" class="mini-stat-val">€0.00</div>
-        </div>
-        <div class="mini-stat">
-          <div class="mini-stat-label">Отсрочки поставщикам</div>
-          <div id="pulse-deferred" class="mini-stat-val" style="color: #f87171;">€0.00</div>
+        <div class="kpi-card">
+          <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 6px;">
+            <span class="mini-stat-label" style="margin: 0; color: var(--text);">Касса / Банк</span>
+            <span class="pill" style="font-size: 10px;">Живые деньги</span>
+          </div>
+          <div style="display: flex; align-items: baseline; gap: 6px; flex-wrap: wrap;">
+            <span id="pulse-cash" class="mini-stat-val">€0</span>
+            <span class="muted small">· Банк: <b id="pulse-bank" style="color: var(--text);">€0</b></span>
+          </div>
+          <div class="muted small" style="margin-top: 6px;">
+            Отсрочка: <b id="pulse-deferred" style="color: var(--amber);">€0</b>
+          </div>
         </div>
       </div>
 
       <section class="card">
-        <div class="section-head">
-          <span class="section-title">Быстрые действия</span>
-          <span class="muted small">Фото → автозаполнение</span>
+        <div style="display: flex; justify-content: space-between; align-items: flex-start; gap: 8px;">
+          <div>
+            <div class="section-title">Налоговый резерв и квоты</div>
+            <div id="pulse-tax-model-sub" class="muted small">Модель Autónomo · Авто-RETA + IRPF + IVA</div>
+          </div>
+          <div id="pulse-tax-reserve" style="font-size: 18px; font-weight: 800; color: var(--accent);">€0</div>
         </div>
-        <div class="quick-actions">
-          <button type="button" class="btn btn-secondary" onclick="openDocModal('z_report')">+ Закрыть день (Cierre Z)</button>
-          <button type="button" class="btn btn-secondary" onclick="openDocModal('factura')">+ Factura поставщика</button>
-          <button type="button" class="btn btn-secondary" onclick="openDocModal('ticket')">+ Добавить Ticket</button>
+
+        <div class="tax-rows" id="pulse-tax-breakdown-rows">
+          <div class="tax-row">
+            <span>RETA (авто по доходу):</span>
+            <b id="tax-row-reta">€0</b>
+          </div>
+          <div class="tax-row">
+            <span id="tax-row-irpf-label">Резерв IRPF (Modelo 130):</span>
+            <b id="tax-row-irpf">€0</b>
+          </div>
+          <div class="tax-row">
+            <span>Seguridad Social по закрытым сменам (~32%):</span>
+            <b id="tax-row-ss">€0</b>
+          </div>
+          <div class="tax-row">
+            <span>Сальдо IVA к уплате (Z − Facturas):</span>
+            <b id="tax-row-iva">€0</b>
+          </div>
         </div>
       </section>
+
+      <section class="ticket-iva-banner">
+        <div>
+          <div style="font-weight: 700; font-size: 13px; color: #78350f;">Незачтённый IVA по Tickets</div>
+          <div class="small" style="color: #92400e;">По упрощённым чекам (tickets) IVA не вычитается из налога</div>
+        </div>
+        <div id="pulse-unclaimed-ticket-iva" style="font-size: 17px; font-weight: 800; color: #b45309; white-space: nowrap;">
+          €0.00
+        </div>
+      </section>
+
+      <div class="quick-actions-2">
+        <button type="button" class="btn btn-green" onclick="openDocModal('z_report')">+ Закрыть день (Cierre Z)</button>
+        <button type="button" class="btn btn-secondary" onclick="openDocModal('ticket')">+ Добавить Ticket</button>
+      </div>
 
       <section class="card">
         <div class="section-head">
@@ -761,12 +899,12 @@
 
     <!-- TAB 2: DOCS -->
     <main id="tab-docs" class="content hidden">
-      <div id="net-breakdown-banner" class="card hidden" style="border-color: rgba(59, 130, 246, 0.45); background: #111b30;">
+      <div id="net-breakdown-banner" class="card hidden" style="border-color: var(--accent-border); background: var(--accent-soft);">
         <div class="section-head" style="margin-bottom: 6px;">
           <span class="section-title">Расшифровка: Доходы минус расходы за период</span>
           <button type="button" class="btn btn-secondary btn-sm" onclick="toggleNetBreakdown(false)">Скрыть</button>
         </div>
-        <div id="net-breakdown-content" class="muted small"></div>
+        <div id="net-breakdown-content" class="muted small" style="color: var(--text);"></div>
       </div>
 
       <section class="card">
@@ -778,15 +916,15 @@
         <div class="kpi-grid-3" style="margin-bottom: 12px;">
           <div class="mini-stat">
             <div class="mini-stat-label">IVA repercutido (продажи)</div>
-            <div id="docs-iva-out" class="mini-stat-val" style="color: #34d399;">€0.00</div>
+            <div id="docs-iva-out" class="mini-stat-val" style="color: var(--green);">€0.00</div>
           </div>
           <div class="mini-stat">
-            <div class="mini-stat-label">IVA soportado (закупки)</div>
-            <div id="docs-iva-in" class="mini-stat-val" style="color: #60a5fa;">€0.00</div>
+            <div class="mini-stat-label">IVA soportado (Facturas)</div>
+            <div id="docs-iva-in" class="mini-stat-val" style="color: var(--blue);">€0.00</div>
           </div>
           <div class="mini-stat">
-            <div class="mini-stat-label">Сальдо IVA к уплате</div>
-            <div id="docs-iva-balance" class="mini-stat-val" style="color: #fbbf24;">€0.00</div>
+            <div class="mini-stat-label">Сальдо IVA (Z − Facturas)</div>
+            <div id="docs-iva-balance" class="mini-stat-val" style="color: var(--amber);">€0.00</div>
           </div>
         </div>
 
@@ -808,7 +946,7 @@
         <div class="section-head">
           <div>
             <div class="section-title">Команда и недельный график (Пн–Вс)</div>
-            <div class="muted small">Повторяется каждую неделю автоматически • Без календаря на месяц и обмена сменами</div>
+            <div class="muted small">Повторяется каждую неделю автоматически • Без календаря на месяц</div>
           </div>
           <button type="button" class="btn btn-primary btn-sm" onclick="openStaffModal(null)">+ Сотрудник</button>
         </div>
@@ -824,7 +962,7 @@
           </div>
           <div class="mini-stat">
             <div class="mini-stat-label">SS (~32% от базы)</div>
-            <div id="staff-closed-ss" class="mini-stat-val" style="color: #fbbf24;">€0.00</div>
+            <div id="staff-closed-ss" class="mini-stat-val" style="color: var(--amber);">€0.00</div>
           </div>
         </div>
 
@@ -848,7 +986,7 @@
             <div class="section-title">Пакет для хестора</div>
             <div class="muted small">CSV-реестр (IVA 10%/21%, отсрочки, NIF) + все фото за выбранный месяц в ZIP</div>
           </div>
-          <span id="gestor-month-pill" class="pill blue">2026-12</span>
+          <span id="gestor-month-pill" class="pill orange">2026-12</span>
         </div>
 
         <div class="field-group">
@@ -921,7 +1059,7 @@
     <nav class="bottom-nav">
       <div class="bottom-nav-inner">
         <button type="button" class="nav-btn active" id="nav-pulse" onclick="switchTab('pulse')">
-          <span>●</span>
+          <span>◉</span>
           <span>Пульс</span>
         </button>
         <button type="button" class="nav-btn" id="nav-docs" onclick="switchTab('docs')">
@@ -995,7 +1133,7 @@
         </div>
       </div>
 
-      <div id="doc-deferred-box" class="card" style="background: var(--surface-2); padding: 11px; margin-bottom: 11px;">
+      <div id="doc-deferred-box" class="card" style="background: var(--surface-2); padding: 11px; margin-bottom: 11px; box-shadow: none;">
         <label style="display: flex; align-items: center; gap: 8px; font-size: 13px; cursor: pointer;">
           <input id="doc-is-deferred" type="checkbox" style="width: auto;" onchange="toggleDueDateInput()" />
           <span>Оплата с отсрочкой (Pago aplazado)</span>
@@ -1094,7 +1232,7 @@
         </select>
       </div>
 
-      <div id="st-uniform-box" class="card" style="background: var(--surface-2); padding: 11px; margin-bottom: 11px;">
+      <div id="st-uniform-box" class="card" style="background: var(--surface-2); padding: 11px; margin-bottom: 11px; box-shadow: none;">
         <div class="field-label">Быстрые шаблоны времени</div>
         <div style="display: flex; flex-wrap: wrap; gap: 6px; margin-bottom: 8px;">
           <button type="button" class="chip" onclick="setUniformTimes('08:00','16:00')">08:00–16:00 Утро</button>
@@ -1115,7 +1253,7 @@
         <div id="st-days-picker" class="days-row"></div>
       </div>
 
-      <div id="st-per-day-box" class="card hidden" style="background: var(--surface-2); padding: 11px; margin-bottom: 11px;">
+      <div id="st-per-day-box" class="card hidden" style="background: var(--surface-2); padding: 11px; margin-bottom: 11px; box-shadow: none;">
         <div class="muted small">Укажите время для нужных дней; пустые — выходной:</div>
         <div id="st-per-day-rows" class="per-day-grid"></div>
       </div>
@@ -1160,7 +1298,7 @@
   </div>
 
   <script>
-    const STORAGE_KEY = 'barpulse_state_v1';
+    const STORAGE_KEY = 'pulse_state_v2';
     const DAYS_META = [
       { idx: 1, short: 'Пн' },
       { idx: 2, short: 'Вт' },
@@ -1197,7 +1335,7 @@
         onboarded: false,
         selectedMonth: month,
         bar: {
-          name: 'BarPulse',
+          name: 'Bar El Puerto',
           city: 'Alicante',
           nif: '',
           regime: 'autonomo',
@@ -1217,20 +1355,18 @@
 
     function createDemoState() {
       const m = getCurrentMonthISO();
-      const today = getTodayISO();
-      const dayPrefix = m;
       return {
         onboarded: true,
         selectedMonth: m,
         bar: {
-          name: 'Jazz House',
+          name: 'Bar El Puerto',
           city: 'Alicante',
           nif: 'B03987111',
           regime: 'autonomo',
           tarifaPlana: false,
           irpfReserve: true,
-          startingCash: 650,
-          startingBank: 3400,
+          startingCash: 600,
+          startingBank: 4000,
           fixedMonthlyCosts: 1350,
           gestorEmail: 'gestoria.alicante@ejemplo.es'
         },
@@ -1238,7 +1374,7 @@
           {
             id: 'd1',
             type: 'z_report',
-            date: `${dayPrefix}-02`,
+            date: `${m}-02`,
             vendor: 'Cierre Z — Caja & TPV',
             nif: '',
             docNumber: 'Z-002',
@@ -1246,35 +1382,35 @@
             status: 'paid',
             dueDate: null,
             vatMode: 'mixed',
-            base10: 720,
-            iva10: 72,
-            base21: 300,
-            iva21: 63,
-            total: 1155,
+            base10: 760,
+            iva10: 76,
+            base21: 322.31,
+            iva21: 67.69,
+            total: 1226,
             photoDataUrl: null
           },
           {
             id: 'd2',
             type: 'factura',
-            date: `${dayPrefix}-03`,
+            date: `${m}-03`,
             vendor: 'Bodegas Levante SL',
             nif: 'B03112233',
             docNumber: 'FAC-418',
             paymentMethod: 'banco',
             status: 'deferred',
-            dueDate: `${dayPrefix}-25`,
-            vatMode: '10',
-            base10: 602,
-            iva10: 60.2,
-            base21: 0,
-            iva21: 0,
-            total: 662.2,
+            dueDate: `${m}-25`,
+            vatMode: 'mixed',
+            base10: 500,
+            iva10: 50,
+            base21: 408.76,
+            iva21: 85.84,
+            total: 1044.60,
             photoDataUrl: null
           },
           {
             id: 'd3',
             type: 'ticket',
-            date: `${dayPrefix}-04`,
+            date: `${m}-04`,
             vendor: 'Hielo & Limones Express',
             nif: '',
             docNumber: 'TK-89',
@@ -1282,11 +1418,11 @@
             status: 'paid',
             dueDate: null,
             vatMode: '10',
-            base10: 54.55,
-            iva10: 5.45,
+            base10: 94.55,
+            iva10: 9.45,
             base21: 0,
             iva21: 0,
-            total: 60,
+            total: 104,
             photoDataUrl: null
           }
         ],
@@ -1323,27 +1459,14 @@
             weeklySchedule: {}
           }
         ],
-        shiftLogs: [
-          {
-            id: 'sh1',
-            staffId: 's2',
-            staffName: 'Lucía',
-            date: `${dayPrefix}-03`,
-            start: '10:00',
-            end: '17:00',
-            hours: 7,
-            baseWage: 70,
-            bonus: 10,
-            ssCost: 22.4
-          }
-        ],
+        shiftLogs: [],
         todayOverrides: {}
       };
     }
 
     function loadState() {
       try {
-        const raw = localStorage.getItem(STORAGE_KEY);
+        const raw = localStorage.getItem(STORAGE_KEY) || localStorage.getItem('barpulse_state_v1');
         if (!raw) return createEmptyState();
         const parsed = JSON.parse(raw);
         return { ...createEmptyState(), ...parsed, bar: { ...createEmptyState().bar, ...(parsed.bar || {}) } };
@@ -1364,10 +1487,19 @@
       showToast._t = setTimeout(() => el.classList.remove('show'), 2800);
     }
 
-    function fmtEur(v) {
+    function fmtEur(v, decimals = 2) {
       const n = Number(v) || 0;
       const sign = n < 0 ? '-' : '';
-      return `${sign}€${Math.abs(n).toFixed(2)}`;
+      const fixed = Math.abs(n).toFixed(decimals);
+      const [intPart, decPart] = fixed.split('.');
+      const spacedInt = intPart.replace(/\B(?=(\d{3})+(?!\d))/g, ' ');
+      return decimals > 0 ? `${sign}€${spacedInt}.${decPart}` : `${sign}€${spacedInt}`;
+    }
+
+    function fmtSmartEur(v) {
+      const n = Number(v) || 0;
+      const isWhole = Math.abs(n - Math.round(n)) < 0.005;
+      return fmtEur(n, isWhole ? 0 : 2);
     }
 
     /* Onboarding */
@@ -1428,6 +1560,7 @@
     function resetToOnboarding() {
       if (!confirm('Сбросить все текущие данные и вернуться к опросу?')) return;
       localStorage.removeItem(STORAGE_KEY);
+      localStorage.removeItem('barpulse_state_v1');
       state = createEmptyState();
       goToOnboardingStep(1);
       document.getElementById('main-app').classList.add('hidden');
@@ -1486,24 +1619,28 @@
       document.getElementById('net-breakdown-banner').classList.toggle('hidden', !show);
     }
 
-    /* Calculations */
+    /* Corrected Calculations */
     function computeMetrics() {
-      const month = document.getElementById('month-picker').value || state.selectedMonth || getCurrentMonthISO();
+      const month =
+        document.getElementById('month-picker')?.value ||
+        state.selectedMonth ||
+        getCurrentMonthISO();
       state.selectedMonth = month;
 
-      const monthDocs = state.docs.filter(d => (d.date || '').startsWith(month));
-      const monthShifts = state.shiftLogs.filter(s => (s.date || '').startsWith(month));
+      const monthDocs = state.docs.filter((d) => (d.date || '').startsWith(month));
+      const monthShifts = state.shiftLogs.filter((s) => (s.date || '').startsWith(month));
 
       let incomeGross = 0;
       let expenseGross = 0;
       let ivaOut = 0;
-      let ivaIn = 0;
+      let ivaFacturaIn = 0;
+      let unclaimedTicketIva = 0;
       let deferredTotal = 0;
 
       let cashFlow = 0;
       let bankFlow = 0;
 
-      monthDocs.forEach(d => {
+      monthDocs.forEach((d) => {
         const total = Number(d.total) || 0;
         const i10 = Number(d.iva10) || 0;
         const i21 = Number(d.iva21) || 0;
@@ -1518,7 +1655,12 @@
           }
         } else {
           expenseGross += total;
-          ivaIn += docIva;
+          if (d.type === 'ticket') {
+            unclaimedTicketIva += docIva;
+          } else {
+            ivaFacturaIn += docIva;
+          }
+
           if (d.status === 'deferred') {
             deferredTotal += total;
           } else {
@@ -1530,7 +1672,7 @@
 
       let staffPayTotal = 0;
       let staffSsTotal = 0;
-      monthShifts.forEach(s => {
+      monthShifts.forEach((s) => {
         const pay = (Number(s.baseWage) || 0) + (Number(s.bonus) || 0);
         const ss = Number(s.ssCost) || 0;
         staffPayTotal += pay;
@@ -1538,27 +1680,48 @@
         bankFlow -= (pay + ss);
       });
 
-      const netPnl = incomeGross - expenseGross - staffPayTotal - staffSsTotal;
-      const ivaBalance = Math.max(0, ivaOut - ivaIn);
+      const fixedMonthlyCosts = Number(state.bar.fixedMonthlyCosts) || 0;
+      const startingCash = Number(state.bar.startingCash) || 0;
+      const startingBank = Number(state.bar.startingBank) || 0;
+      const startingTotal = startingCash + startingBank;
 
-      // RETA / SL & IRPF estimate
-      let retaOrTaxEstimate = 0;
-      if (state.bar.regime === 'autonomo') {
-        const reta = state.bar.tarifaPlana ? 86 : Math.min(590, Math.max(225, netPnl > 0 ? netPnl * 0.25 : 225));
-        const irpf = state.bar.irpfReserve && netPnl > 0 ? netPnl * 0.20 : 0;
-        retaOrTaxEstimate = reta + irpf;
+      const currentCash = startingCash + cashFlow;
+      const currentBank = startingBank + bankFlow;
+
+      const totalExpensesAll = expenseGross + staffPayTotal + staffSsTotal + fixedMonthlyCosts;
+      const netPnl = incomeGross - totalExpensesAll;
+
+      const ivaBalance = ivaOut - ivaFacturaIn;
+      const ivaPayableReserve = Math.max(0, ivaBalance);
+
+      let retaEstimate = 0;
+      let irpfOrProfitTaxEstimate = 0;
+
+      if (state.bar.regime === 'sl') {
+        irpfOrProfitTaxEstimate = netPnl > 0 ? netPnl * 0.25 : 0;
       } else {
-        retaOrTaxEstimate = netPnl > 0 ? netPnl * 0.25 : 0;
+        retaEstimate = state.bar.tarifaPlana
+          ? 86
+          : Math.min(590, Math.max(225, netPnl > 0 ? netPnl * 0.25 : 225));
+        irpfOrProfitTaxEstimate =
+          state.bar.irpfReserve && netPnl > 0 ? netPnl * 0.20 : 0;
       }
 
-      const taxAndSocialReserve = ivaBalance + retaOrTaxEstimate;
-      const startingTotal = (Number(state.bar.startingCash) || 0) + (Number(state.bar.startingBank) || 0);
+      const retaOrTaxEstimate = retaEstimate + irpfOrProfitTaxEstimate;
+      const taxAndSocialReserve = ivaPayableReserve + retaOrTaxEstimate + staffSsTotal;
 
-      // Unified Balance: (Starting Cash + Bank) + (Income - Expenses) - (Deferred Obligations + Tax Reserves)
-      const unifiedBalance = startingTotal + netPnl - deferredTotal - taxAndSocialReserve;
+      // Unified Balance without double counting deferred expenses
+      const unifiedBalance = startingTotal + netPnl - taxAndSocialReserve;
 
-      const currentCash = (Number(state.bar.startingCash) || 0) + cashFlow;
-      const currentBank = (Number(state.bar.startingBank) || 0) + bankFlow;
+      // Daily break-even based on fixed monthly costs + closed shift costs
+      const [yStr, mStr] = month.split('-').map(Number);
+      const daysInMonth = yStr && mStr ? new Date(yStr, mStr, 0).getDate() : 30;
+      const breakEvenMonthly = fixedMonthlyCosts + staffPayTotal + staffSsTotal;
+      const breakEvenDaily = breakEvenMonthly / daysInMonth;
+      const breakEvenCoveragePct =
+        breakEvenMonthly > 0
+          ? Math.min(100, Math.round((incomeGross / breakEvenMonthly) * 100))
+          : 100;
 
       return {
         month,
@@ -1566,19 +1729,27 @@
         monthShifts,
         incomeGross,
         expenseGross,
+        fixedMonthlyCosts,
         staffPayTotal,
         staffSsTotal,
+        totalExpensesAll,
         netPnl,
         ivaOut,
-        ivaIn,
+        ivaIn: ivaFacturaIn,
+        unclaimedTicketIva,
         ivaBalance,
+        ivaPayableReserve,
+        retaEstimate,
+        irpfOrProfitTaxEstimate,
         retaOrTaxEstimate,
         taxAndSocialReserve,
         deferredTotal,
         currentCash,
         currentBank,
         startingTotal,
-        unifiedBalance
+        unifiedBalance,
+        breakEvenDaily,
+        breakEvenCoveragePct
       };
     }
 
@@ -1586,47 +1757,59 @@
       const m = computeMetrics();
       const b = state.bar;
 
-      document.getElementById('header-bar-name').textContent = b.name || 'BarPulse';
+      document.getElementById('header-bar-name').textContent = b.name || 'Bar El Puerto';
       const regPill = document.getElementById('header-regime-pill');
       regPill.textContent = b.regime === 'sl' ? 'SL' : 'AUTÓNOMO';
       document.getElementById('header-sub').textContent = `${b.city || 'Alicante'}${b.nif ? ' • NIF ' + b.nif : ''}`;
 
       const netEl = document.getElementById('pulse-net-balance');
-      netEl.textContent = fmtEur(m.unifiedBalance);
-      netEl.style.color = m.unifiedBalance >= 0 ? '#34d399' : '#f87171';
+      netEl.textContent = fmtSmartEur(m.unifiedBalance);
+      netEl.style.color = m.unifiedBalance >= 0 ? 'var(--green-bright)' : '#f87171';
 
       const statusPill = document.getElementById('pulse-status-pill');
-      if (m.unifiedBalance >= 0) {
-        statusPill.className = 'pill green';
-        statusPill.textContent = 'Свободный остаток в плюсе';
-      } else {
-        statusPill.className = 'pill red';
-        statusPill.textContent = 'Дефицит после резервов';
-      }
+      statusPill.textContent = m.unifiedBalance >= 0 ? 'После трат и налогов' : 'Дефицит после налогов';
 
-      document.getElementById('pulse-formula-note').textContent =
-        `Старт ${fmtEur(m.startingTotal)} + Результат ${fmtEur(m.netPnl)} − Отсрочки ${fmtEur(m.deferredTotal)} − Налоги/взносы ${fmtEur(m.taxAndSocialReserve)}`;
+      document.getElementById('pulse-breakeven-line').innerHTML =
+        `Точка безубыточности: <b>${fmtSmartEur(m.breakEvenDaily)} / день</b> (${m.breakEvenCoveragePct}% покрыто)`;
 
-      document.getElementById('pulse-net-pnl').textContent = fmtEur(m.netPnl);
-      document.getElementById('pulse-net-pnl').style.color = m.netPnl >= 0 ? '#34d399' : '#f87171';
-      document.getElementById('pulse-pnl-sub').textContent =
-        `Доходы ${fmtEur(m.incomeGross)} • Расходы и смены ${fmtEur(m.expenseGross + m.staffPayTotal + m.staffSsTotal)}`;
+      document.getElementById('hero-start-val').textContent = fmtSmartEur(m.startingTotal);
+      document.getElementById('hero-pnl-val').textContent = fmtSmartEur(m.netPnl);
+      document.getElementById('hero-tax-val').textContent = `-${fmtSmartEur(m.taxAndSocialReserve)}`;
 
-      document.getElementById('pulse-tax-reserve').textContent = fmtEur(m.taxAndSocialReserve);
-      document.getElementById('pulse-tax-sub').textContent =
-        `IVA ${fmtEur(m.ivaBalance)} + ${b.regime === 'sl' ? 'IS' : 'RETA/IRPF'} ${fmtEur(m.retaOrTaxEstimate)}`;
+      const pnlEl = document.getElementById('pulse-net-pnl');
+      pnlEl.textContent = fmtSmartEur(m.netPnl);
+      pnlEl.style.color = m.netPnl >= 0 ? 'var(--green)' : 'var(--red)';
 
-      document.getElementById('pulse-cash').textContent = fmtEur(m.currentCash);
-      document.getElementById('pulse-bank').textContent = fmtEur(m.currentBank);
-      document.getElementById('pulse-deferred').textContent = fmtEur(m.deferredTotal);
+      document.getElementById('pulse-pnl-sub').innerHTML =
+        `Z: <b style="color: var(--green);">${fmtSmartEur(m.incomeGross)}</b> · Траты: <b style="color: var(--red);">${fmtSmartEur(m.totalExpensesAll)}</b>`;
+
+      document.getElementById('pulse-cash').textContent = fmtSmartEur(m.currentCash);
+      document.getElementById('pulse-bank').textContent = fmtSmartEur(m.currentBank);
+      document.getElementById('pulse-deferred').textContent = fmtSmartEur(m.deferredTotal);
+
+      document.getElementById('pulse-tax-reserve').textContent = fmtSmartEur(m.taxAndSocialReserve);
+      document.getElementById('pulse-tax-model-sub').textContent =
+        b.regime === 'sl'
+          ? 'Модель SL · Налог на прибыль + SS + IVA'
+          : 'Модель Autónomo · Авто-RETA + IRPF + IVA';
+
+      document.getElementById('tax-row-reta').textContent = fmtSmartEur(m.retaEstimate);
+      document.getElementById('tax-row-irpf-label').textContent =
+        b.regime === 'sl' ? 'Налог на прибыль SL (25%):' : 'Резерв IRPF (Modelo 130):';
+      document.getElementById('tax-row-irpf').textContent = fmtSmartEur(m.irpfOrProfitTaxEstimate);
+      document.getElementById('tax-row-ss').textContent = fmtSmartEur(m.staffSsTotal);
+      document.getElementById('tax-row-iva').textContent = fmtSmartEur(m.ivaBalance);
+
+      document.getElementById('pulse-unclaimed-ticket-iva').textContent = fmtEur(m.unclaimedTicketIva, 2);
 
       document.getElementById('net-breakdown-content').innerHTML = `
         <div>• Выручка (Cierre Z): <b>${fmtEur(m.incomeGross)}</b></div>
         <div>• Фактуры и чеки расходов: <b>-${fmtEur(m.expenseGross)}</b></div>
+        <div>• Постоянные расходы за месяц: <b>-${fmtEur(m.fixedMonthlyCosts)}</b></div>
         <div>• Закрытые смены (оплата + премии): <b>-${fmtEur(m.staffPayTotal)}</b></div>
         <div>• Seguridad Social (~32% от базы): <b>-${fmtEur(m.staffSsTotal)}</b></div>
-        <div style="margin-top: 6px; padding-top: 6px; border-top: 1px solid var(--border-soft);">
-          Итого за период: <b style="color:${m.netPnl >= 0 ? '#34d399' : '#f87171'}">${fmtEur(m.netPnl)}</b>
+        <div style="margin-top: 6px; padding-top: 6px; border-top: 1px solid var(--border);">
+          Итого за период: <b style="color:${m.netPnl >= 0 ? 'var(--green)' : 'var(--red)'}">${fmtEur(m.netPnl)}</b>
         </div>
       `;
 
@@ -1662,7 +1845,7 @@
                 ${d.date || ''} • ${d.paymentMethod === 'efectivo' ? 'Касса' : 'Банк'}${d.nif ? ' • NIF ' + escapeHtml(d.nif) : ''}
               </div>
             </div>
-            <div class="doc-amount" style="color:${d.type === 'z_report' ? '#34d399' : '#f3f6fc'}">
+            <div class="doc-amount" style="color:${d.type === 'z_report' ? 'var(--green)' : 'var(--text)'}">
               ${d.type === 'z_report' ? '+' : '-'}${fmtEur(d.total)}
             </div>
           </div>
@@ -1680,7 +1863,9 @@
     function renderDocsTab(m) {
       document.getElementById('docs-iva-out').textContent = fmtEur(m.ivaOut);
       document.getElementById('docs-iva-in').textContent = fmtEur(m.ivaIn);
-      document.getElementById('docs-iva-balance').textContent = fmtEur(m.ivaBalance);
+      const balEl = document.getElementById('docs-iva-balance');
+      balEl.textContent = fmtEur(m.ivaBalance);
+      balEl.style.color = m.ivaBalance >= 0 ? 'var(--amber)' : 'var(--green)';
 
       let list = m.monthDocs.slice().reverse();
       if (docFilter !== 'all') {
@@ -1711,7 +1896,7 @@
                   ${d.nif ? ' • NIF: ' + escapeHtml(d.nif) : ''}
                 </div>
               </div>
-              <div class="doc-amount" style="color:${d.type === 'z_report' ? '#34d399' : '#f3f6fc'}">
+              <div class="doc-amount" style="color:${d.type === 'z_report' ? 'var(--green)' : 'var(--text)'}">
                 ${d.type === 'z_report' ? '+' : '-'}${fmtEur(d.total)}
               </div>
             </div>
@@ -2316,7 +2501,7 @@
       document.getElementById('gestor-summary-box').innerHTML = `
         <div style="font-weight:700; margin-bottom:4px;">Готово к выгрузке за ${m.month}:</div>
         <div class="muted small">• Документов в реестре: <b>${m.monthDocs.length}</b> (с прикреплёнными фото: <b>${photoCount}</b>)</div>
-        <div class="muted small">• Сальдо IVA к уплате: <b>${fmtEur(m.ivaBalance)}</b> • Отсрочки: <b>${fmtEur(m.deferredTotal)}</b></div>
+        <div class="muted small">• Сальдо IVA (Z − Facturas): <b>${fmtEur(m.ivaBalance)}</b> • Незачтённый IVA Tickets: <b>${fmtEur(m.unclaimedTicketIva)}</b> • Отсрочки: <b>${fmtEur(m.deferredTotal)}</b></div>
       `;
     }
 
@@ -2355,7 +2540,7 @@
       const zip = new JSZip();
 
       const csv = buildCsvString(m.month, m.monthDocs);
-      zip.file(`Registro_BarPulse_${m.month}.csv`, csv);
+      zip.file(`Registro_Pulse_${m.month}.csv`, csv);
 
       m.monthDocs.forEach((d, idx) => {
         if (d.photoDataUrl && d.photoDataUrl.includes(',')) {
@@ -2367,21 +2552,21 @@
       });
 
       const blob = await zip.generateAsync({ type: 'blob' });
-      const cleanBar = (state.bar.name || 'BarPulse').replace(/\s+/g, '_');
-      const fileName = `BarPulse_${cleanBar}_${m.month}.zip`;
+      const cleanBar = (state.bar.name || 'Pulse').replace(/\s+/g, '_');
+      const fileName = `Pulse_${cleanBar}_${m.month}.zip`;
       const file = new File([blob], fileName, { type: 'application/zip' });
 
       if (navigator.canShare && navigator.canShare({ files: [file] })) {
         try {
           await navigator.share({
             title: `Документы для хестора (${m.month})`,
-            text: `Архив документов за ${m.month} — ${state.bar.name || 'BarPulse'}`,
+            text: `Архив документов за ${m.month} — ${state.bar.name || 'Pulse'}`,
             files: [file]
           });
           showToast('Меню отправки открыто');
           return;
         } catch (e) {
-          // Fallback to download if cancelled or unsupported
+          // Fallback to download
         }
       }
 
@@ -2401,7 +2586,7 @@
       const url = URL.createObjectURL(blob);
       const a = document.createElement('a');
       a.href = url;
-      a.download = `Registro_BarPulse_${m.month}.csv`;
+      a.download = `Registro_Pulse_${m.month}.csv`;
       a.click();
       URL.revokeObjectURL(url);
     }
@@ -2411,7 +2596,7 @@
       const url = URL.createObjectURL(blob);
       const a = document.createElement('a');
       a.href = url;
-      a.download = `BarPulse_Backup_${getTodayISO()}.json`;
+      a.download = `Pulse_Backup_${getTodayISO()}.json`;
       a.click();
       URL.revokeObjectURL(url);
     }
@@ -2419,11 +2604,11 @@
     function openMailtoGestor() {
       const email = (document.getElementById('gestor-email-input').value || state.bar.gestorEmail || '').trim();
       const m = computeMetrics();
-      const subject = encodeURIComponent(`BarPulse — Документы за ${m.month} (${state.bar.name || 'Bar'})`);
+      const subject = encodeURIComponent(`Pulse — Документы за ${m.month} (${state.bar.name || 'Bar'})`);
       const body = encodeURIComponent(
-        `Hola,\n\nEnvío el resumen de documentación de ${state.bar.name || 'BarPulse'} (${m.month}):\n` +
+        `Hola,\n\nEnvío el resumen de documentación de ${state.bar.name || 'Pulse'} (${m.month}):\n` +
         `- IVA repercutido: ${fmtEur(m.ivaOut)}\n` +
-        `- IVA soportado: ${fmtEur(m.ivaIn)}\n` +
+        `- IVA soportado (Facturas): ${fmtEur(m.ivaIn)}\n` +
         `- Saldo IVA estimado: ${fmtEur(m.ivaBalance)}\n` +
         `- Pendiente / aplazado: ${fmtEur(m.deferredTotal)}\n\n` +
         `Adjunto archivo ZIP con registro CSV y fotos.\nUn saludo.`
@@ -2437,6 +2622,13 @@
         .replace(/</g, '&lt;')
         .replace(/>/g, '&gt;')
         .replace(/"/g, '&quot;');
+    }
+
+    /* PWA Service Worker */
+    if ('serviceWorker' in navigator) {
+      window.addEventListener('load', () => {
+        navigator.serviceWorker.register('/sw.js').catch(() => {});
+      });
     }
 
     /* Boot */
