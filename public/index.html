@@ -833,8 +833,8 @@
         <div class="card" style="background: var(--surface-2); padding: 12px; margin-bottom: 14px; box-shadow: none;">
           <div style="font-weight: 700; font-size: 13px; margin-bottom: 4px;">Что уже внутри Pulse:</div>
           <div class="muted small">• Отдельная плашка «Ежемесячные налоги и взносы» (RETA по шкале 2026 + SS персонала) и плашка «Квартальный налог и резерв» (IVA с переносом минуса + IRPF)</div>
+          <div class="muted small">• Квартальный налог в дневной точке безубыточности распределяется на дни до конца квартала</div>
           <div class="muted small">• Быстрая смена типа документа в карточке и подсветка всех документов без фото</div>
-          <div class="muted small">• Сводка Q1–Q4 и сверка года (Renta / RETA) во вкладке «Хестор»</div>
         </div>
 
         <div style="display: flex; flex-wrap: wrap; justify-content: space-between; gap: 10px;">
@@ -1573,7 +1573,6 @@
       { idx: 0, short: 'Вс' }
     ];
 
-    // Таблица минимальных месячных квот RETA 2026 (31.5% от базы с MEI 0.9%) по чистому доходу в месяц
     const RETA_TRAMOS_2026 = [
       { maxMonthlyNet: 670, minQuota: 205.88, label: '≤ €670/мес' },
       { maxMonthlyNet: 900, minQuota: 226.47, label: '€670–900/мес' },
@@ -1780,14 +1779,40 @@
         const mm = String(startMonthNum + offset).padStart(2, '0');
         return `${year}-${mm}`;
       });
+      const endMonthIdx = startMonthNum + 2; // 3, 6, 9 или 12 (1-based)
+      const quarterEndDate = new Date(year, endMonthIdx, 0);
       return {
         year,
         qNum,
         key: `${year}-Q${qNum}`,
         label: `Q${qNum} ${year}`,
         shortLabel: `Q${qNum}`,
-        months
+        months,
+        quarterEndDate
       };
+    }
+
+    // Сколько дней остаётся до конца квартала с учётом выбранного месяца и текущей даты
+    function calcDaysRemainingInQuarter(qInfo, monthStr) {
+      const now = new Date();
+      const todayMidnight = new Date(now.getFullYear(), now.getMonth(), now.getDate());
+      const qEnd = qInfo.quarterEndDate;
+
+      const [yStr, mStr] = (monthStr || getCurrentMonthISO()).split('-').map(Number);
+      const isCurrentCalendarMonth =
+        (yStr === now.getFullYear()) && (mStr === (now.getMonth() + 1));
+
+      let startDate;
+      if (isCurrentCalendarMonth) {
+        startDate = todayMidnight;
+      } else {
+        const monthStart = new Date(yStr, (mStr || 1) - 1, 1);
+        startDate = monthStart > todayMidnight ? monthStart : todayMidnight;
+      }
+
+      const msPerDay = 1000 * 60 * 60 * 24;
+      const diffDays = Math.ceil((qEnd - startDate) / msPerDay) + 1;
+      return Math.max(1, diffDays);
     }
 
     function createEmptyState() {
@@ -2120,7 +2145,6 @@
       document.getElementById('net-breakdown-banner').classList.toggle('hidden', !show);
     }
 
-    // Расчёт квоты RETA по таблице ступеней 2026 (на базе чистого дохода без IVA минус 7% gastos genéricos)
     function calcRetaQuota(netBaseBeforeReta) {
       if (state.bar.regime !== 'autonomo') {
         return { amount: 0, modeLabel: 'SL — без RETA' };
@@ -2134,7 +2158,6 @@
         return { amount: customAmt, modeLabel: 'Своя квота' };
       }
 
-      // Приблизительный rendimiento neto за месяц по правилам SS (минус 7% расходов)
       const estimatedRendimientoNeto = Math.max(0, (Number(netBaseBeforeReta) || 0) * 0.93);
       const tramo = RETA_TRAMOS_2026.find((t) => estimatedRendimientoNeto <= t.maxMonthlyNet) || RETA_TRAMOS_2026[RETA_TRAMOS_2026.length - 1];
       return {
@@ -2277,7 +2300,6 @@
       const qInfo = getQuarterInfoForMonth(month);
       const year = qInfo.year;
 
-      // Последовательный расчёт по кварталам Q1 -> Q4 с переносом минусового сальдо IVA (IVA a compensar)
       let carriedIvaCredit = 0;
       const quartersBreakdown = [1, 2, 3, 4].map((qNum) => {
         const startM = (qNum - 1) * 3 + 1;
@@ -2389,20 +2411,27 @@
       const unifiedBalance =
         startingTotal + m.netPnl - totalQuarterPaidAll + totalYearRecDeltaAll - quarterlyTaxReserve;
 
+      // Ежемесячные расходы и взносы делим на дни месяца;
+      // неоплаченный квартальный резерв (IVA + IRPF/IS за квартал) делим на дни до конца квартала.
       const [yStr, mStr] = month.split('-').map(Number);
       const daysInMonth = yStr && mStr ? new Date(yStr, mStr, 0).getDate() : 30;
-      const breakEvenMonthly =
+      const quarterDaysRemaining = calcDaysRemainingInQuarter(qInfo, month);
+
+      const monthlyExpensesForBreakEven =
         m.fixedMonthlyCosts +
         m.staffPayTotal +
         m.staffSsTotal +
         m.retaEstimate +
-        m.expenseGross +
-        m.irpfOrProfitTaxEstimate +
-        m.ivaPayableReserve;
-      const breakEvenDaily = breakEvenMonthly / daysInMonth;
+        m.expenseGross;
+
+      const breakEvenMonthlyBase = monthlyExpensesForBreakEven + quarterlyTaxReserve;
+      const breakEvenMonthlyDailyPart = monthlyExpensesForBreakEven / daysInMonth;
+      const breakEvenQuarterDailyPart = quarterlyTaxReserve / quarterDaysRemaining;
+      const breakEvenDaily = breakEvenMonthlyDailyPart + breakEvenQuarterDailyPart;
+
       const breakEvenCoveragePct =
-        breakEvenMonthly > 0
-          ? Math.min(100, Math.max(0, Math.round((m.incomeGross / breakEvenMonthly) * 100)))
+        breakEvenMonthlyBase > 0
+          ? Math.min(100, Math.max(0, Math.round((m.incomeGross / breakEvenMonthlyBase) * 100)))
           : 100;
 
       return {
@@ -2436,7 +2465,12 @@
         currentBank,
         startingTotal,
         unifiedBalance,
-        breakEvenMonthly,
+        daysInMonth,
+        quarterDaysRemaining,
+        monthlyExpensesForBreakEven,
+        breakEvenMonthlyDailyPart,
+        breakEvenQuarterDailyPart,
+        breakEvenMonthly: breakEvenMonthlyBase,
         breakEvenDaily,
         breakEvenCoveragePct
       };
@@ -2607,7 +2641,7 @@
       statusPill.textContent = m.unifiedBalance >= 0 ? 'После трат и налогов' : 'Дефицит после налогов';
 
       document.getElementById('pulse-breakeven-line').innerHTML =
-        `Точка безубыточности: <b>${fmtSmartEur(m.breakEvenDaily)} / день</b> (${m.breakEvenCoveragePct}% покрыто)`;
+        `Точка безубыточности: <b>${fmtSmartEur(m.breakEvenDaily)} / день</b> (${m.breakEvenCoveragePct}% покрыто · кв. ${m.quarter.shortLabel}: ${m.quarterDaysRemaining} дн. до конца)`;
 
       const pnlEl = document.getElementById('pulse-net-pnl');
       pnlEl.textContent = fmtSmartEur(m.netPnl);
@@ -2620,7 +2654,6 @@
       document.getElementById('pulse-bank').textContent = fmtSmartEur(m.currentBank);
       document.getElementById('pulse-deferred').textContent = fmtSmartEur(m.deferredTotal);
 
-      // Отдельная плашка: Ежемесячные налоги и взносы
       document.getElementById('pulse-monthly-pill').textContent = m.month;
       document.getElementById('pulse-monthly-obligations-total').textContent = fmtSmartEur(m.monthlyObligationsTotal);
       document.getElementById('monthly-row-reta-label').textContent =
@@ -2630,7 +2663,6 @@
       document.getElementById('monthly-row-reta').textContent = fmtSmartEur(m.retaEstimate);
       document.getElementById('monthly-row-ss').textContent = fmtSmartEur(m.staffSsTotal);
 
-      // Отдельная плашка: Квартальный налог и резерв (только IVA + IRPF / налог на прибыль)
       document.getElementById('pulse-quarter-pill').textContent = m.quarter.shortLabel;
       const qStatusPill = document.getElementById('pulse-quarter-status-pill');
       if (m.isQuarterPaid) {
@@ -2675,7 +2707,7 @@
 
       document.getElementById('pulse-quarter-hint').textContent = m.isQuarterPaid
         ? `${m.quarter.label} оплачен — квартальный резерв снят, списано ${fmtEur(m.quarterPayment.amount)}.`
-        : `Ориентир квартального налога за ${m.quarter.label}: ${fmtEur(m.estimatedQuarterTax)} (IVA + IRPF).`;
+        : `Резерв ${m.quarter.shortLabel}: ${fmtEur(m.estimatedQuarterTax)} (на ${m.quarterDaysRemaining} дн. до конца кв. это ${fmtEur(m.breakEvenQuarterDailyPart)}/день).`;
 
       document.getElementById('pulse-unclaimed-ticket-iva').textContent = fmtEur(m.unclaimedTicketIva, 2);
 
@@ -2688,7 +2720,7 @@
         <div>• Seguridad Social персонала (~32%): <b>-${fmtEur(m.staffSsTotal)}</b></div>
         <div>• Активный квартальный налоговый резерв (${m.quarter.shortLabel}): <b>-${fmtEur(m.quarterlyTaxReserve)}</b></div>
         <div style="margin-top: 6px; padding-top: 6px; border-top: 1px solid var(--border);">
-          Месячная точка безубыточности (все расходы + налоги): <b>${fmtEur(m.breakEvenMonthly)}</b> (${fmtEur(m.breakEvenDaily)}/день)
+          Дневная точка безубыточности: <b>${fmtEur(m.breakEvenDaily)}/день</b> — из них <b>${fmtEur(m.breakEvenMonthlyDailyPart)}/день</b> месячные расходы (${m.daysInMonth} дн.) + <b>${fmtEur(m.breakEvenQuarterDailyPart)}/день</b> квартальный резерв (${m.quarterDaysRemaining} дн. до конца ${m.quarter.shortLabel}).
         </div>
       `;
 
