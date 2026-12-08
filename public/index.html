@@ -323,7 +323,7 @@
       margin-top: 10px;
     }
 
-    @media (max-width: 520px) {
+    @media (max-width: 600px) {
       .kpi-grid-2, .kpi-grid-3, .quarter-grid-4 {
         grid-template-columns: 1fr;
       }
@@ -344,17 +344,55 @@
       padding: 12px;
     }
 
+    .mini-stat-head {
+      display: flex;
+      align-items: flex-start;
+      justify-content: space-between;
+      gap: 6px;
+      margin-bottom: 4px;
+    }
+
     .mini-stat-label {
       font-size: 12px;
-      font-weight: 600;
+      font-weight: 700;
       color: var(--text-muted);
-      margin-bottom: 4px;
+      line-height: 1.25;
+    }
+
+    .info-btn {
+      width: 20px;
+      height: 20px;
+      min-width: 20px;
+      border-radius: 999px;
+      background: var(--surface);
+      border: 1px solid var(--border);
+      color: var(--text-muted);
+      font-size: 11px;
+      font-weight: 800;
+      font-style: italic;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      transition: all 0.14s ease;
+    }
+
+    .info-btn:hover, .info-btn:focus-visible {
+      border-color: var(--accent);
+      color: var(--accent);
+      background: var(--accent-soft);
     }
 
     .mini-stat-val {
       font-size: 22px;
       font-weight: 800;
       letter-spacing: -0.02em;
+    }
+
+    .mini-stat-sub {
+      margin-top: 6px;
+      font-size: 11px;
+      line-height: 1.35;
+      color: var(--text-muted);
     }
 
     .clickable-stat {
@@ -726,6 +764,19 @@
       margin-top: 8px;
     }
 
+    .code-snippet {
+      background: #0f172a;
+      color: #e2e8f0;
+      border-radius: 12px;
+      padding: 12px;
+      font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+      font-size: 11px;
+      line-height: 1.45;
+      overflow-x: auto;
+      white-space: pre;
+      margin-top: 8px;
+    }
+
     .hidden { display: none !important; }
   </style>
 </head>
@@ -832,9 +883,9 @@
 
         <div class="card" style="background: var(--surface-2); padding: 12px; margin-bottom: 14px; box-shadow: none;">
           <div style="font-weight: 700; font-size: 13px; margin-bottom: 4px;">Что уже внутри Pulse:</div>
-          <div class="muted small">• Отдельная плашка «Ежемесячные налоги и взносы» (RETA по шкале 2026 + SS персонала) и плашка «Квартальный налог и резерв» (IVA с переносом минуса + IRPF)</div>
+          <div class="muted small">• Отдельная плашка «Ежемесячные налоги и взносы» и плашка «Квартальный налог и резерв»</div>
           <div class="muted small">• Квартальный налог в дневной точке безубыточности распределяется на дни до конца квартала</div>
-          <div class="muted small">• Быстрая смена типа документа в карточке и подсветка всех документов без фото</div>
+          <div class="muted small">• Понятные карточки IVA с кнопкой «i» и переносом остатков между периодами</div>
         </div>
 
         <div style="display: flex; flex-wrap: wrap; justify-content: space-between; gap: 10px;">
@@ -959,7 +1010,7 @@
             <span class="tax-row-val" id="tax-row-irpf">€0</span>
           </div>
           <div class="tax-row">
-            <span class="tax-row-label" id="tax-row-iva-label">Сальдо IVA за квартал (Z − Facturas):</span>
+            <span class="tax-row-label" id="tax-row-iva-label">Итог IVA за квартал (с учётом переноса):</span>
             <span class="tax-row-val" id="tax-row-iva">€0</span>
           </div>
           <div id="tax-row-paid-wrap" class="tax-row hidden">
@@ -1020,16 +1071,30 @@
 
         <div class="kpi-grid-3" style="margin-bottom: 12px;">
           <div class="mini-stat">
-            <div class="mini-stat-label">IVA repercutido (продажи)</div>
+            <div class="mini-stat-head">
+              <span class="mini-stat-label">Собрано IVA (с гостей)</span>
+              <button type="button" class="info-btn" title="Пояснение" onclick="openIvaInfoModal('collected')">i</button>
+            </div>
             <div id="docs-iva-out" class="mini-stat-val" style="color: var(--green);">€0.00</div>
+            <div class="mini-stat-sub">По Cierre Z за месяц</div>
           </div>
+
           <div class="mini-stat">
-            <div class="mini-stat-label">IVA soportado (Facturas)</div>
+            <div class="mini-stat-head">
+              <span class="mini-stat-label">Зачёт IVA (по фактурам)</span>
+              <button type="button" class="info-btn" title="Пояснение" onclick="openIvaInfoModal('credit')">i</button>
+            </div>
             <div id="docs-iva-in" class="mini-stat-val" style="color: var(--blue);">€0.00</div>
+            <div class="mini-stat-sub">По полным Facturas (без Tickets)</div>
           </div>
+
           <div class="mini-stat">
-            <div class="mini-stat-label">Сальдо IVA (Z − Facturas)</div>
+            <div class="mini-stat-head">
+              <span class="mini-stat-label">Итог IVA за месяц</span>
+              <button type="button" class="info-btn" title="Пояснение" onclick="openIvaInfoModal('summary')">i</button>
+            </div>
             <div id="docs-iva-balance" class="mini-stat-val" style="color: var(--amber);">€0.00</div>
+            <div id="docs-iva-carry-sub" class="mini-stat-sub">Переноса с прошлых периодов нет</div>
           </div>
         </div>
 
@@ -1146,6 +1211,40 @@
       <section class="card">
         <div class="section-head">
           <div>
+            <div class="section-title">OCR / распознавание фото (Gemini 3.8 Flash)</div>
+            <div class="muted small">Серверный роут /api/parse-document должен вызывать модель gemini-3.8-flash</div>
+          </div>
+          <span class="pill blue">gemini-3.8-flash</span>
+        </div>
+        <div class="muted small">Если OCR возвращает ошибку устаревшей модели, обновите <code>api/parse-document.js</code> на сервере:</div>
+        <div class="code-snippet">import { GoogleGenAI } from '@google/genai';
+
+const ai = new GoogleGenAI({ apiKey: process.env.GEMINI_API_KEY });
+
+export default async function handler(req, res) {
+  if (req.method !== 'POST') return res.status(405).json({ ok: false, error: 'Method not allowed' });
+  try {
+    const { imageBase64, mimeType = 'image/jpeg', hintType = 'factura' } = req.body || {};
+    const cleanBase64 = String(imageBase64 || '').replace(/^data:image\/\w+;base64,/, '');
+    const response = await ai.models.generateContent({
+      model: 'gemini-3.8-flash',
+      contents: [
+        { inlineData: { data: cleanBase64, mimeType } },
+        `Extract Spanish receipt/invoice/Cierre Z fields as JSON (hintType=${hintType}): doc_type, doc_date (YYYY-MM-DD), vendor_or_desc, nif_vendor, doc_number, payment_method (banco|efectivo), cash_amount, card_amount, is_deferred, due_date, total, base_10, iva_10, base_21, iva_21.`
+      ],
+      config: { responseMimeType: 'application/json' }
+    });
+    const parsed = JSON.parse(response.text || '{}');
+    return res.status(200).json({ ok: true, parsed });
+  } catch (err) {
+    return res.status(500).json({ ok: false, error: err.message || 'OCR error' });
+  }
+}</div>
+      </section>
+
+      <section class="card">
+        <div class="section-head">
+          <div>
             <div class="section-title">Облачная синхронизация (Supabase)</div>
             <div id="cloud-sync-desc" class="muted small">Автоподключение через переменные окружения сервера</div>
           </div>
@@ -1235,6 +1334,20 @@
         </button>
       </div>
     </nav>
+  </div>
+
+  <!-- MODAL: IVA CARD INFO ("i") -->
+  <div id="iva-info-modal" class="modal-backdrop" onclick="if(event.target===this) closeIvaInfoModal()">
+    <div class="modal-box">
+      <div class="section-head">
+        <span id="iva-info-title" class="section-title">Пояснение по IVA</span>
+        <button type="button" class="btn btn-secondary btn-sm" onclick="closeIvaInfoModal()">✕</button>
+      </div>
+      <div id="iva-info-body" class="small" style="color: var(--text); line-height: 1.55;"></div>
+      <div style="display: flex; justify-content: flex-end; margin-top: 14px;">
+        <button type="button" class="btn btn-primary btn-sm" onclick="closeIvaInfoModal()">Понятно</button>
+      </div>
+    </div>
   </div>
 
   <!-- MODAL: QUARTER TAX PAYMENT -->
@@ -1563,6 +1676,7 @@
   <script>
     const STORAGE_KEY = 'pulse_state_v2';
     const VENUE_ID_KEY = 'pulse_venue_id_v1';
+    const OCR_MODEL_NAME = 'gemini-3.8-flash';
     const DAYS_META = [
       { idx: 1, short: 'Пн' },
       { idx: 2, short: 'Вт' },
@@ -1779,7 +1893,7 @@
         const mm = String(startMonthNum + offset).padStart(2, '0');
         return `${year}-${mm}`;
       });
-      const endMonthIdx = startMonthNum + 2; // 3, 6, 9 или 12 (1-based)
+      const endMonthIdx = startMonthNum + 2;
       const quarterEndDate = new Date(year, endMonthIdx, 0);
       return {
         year,
@@ -1792,7 +1906,6 @@
       };
     }
 
-    // Сколько дней остаётся до конца квартала с учётом выбранного месяца и текущей даты
     function calcDaysRemainingInQuarter(qInfo, monthStr) {
       const now = new Date();
       const todayMidnight = new Date(now.getFullYear(), now.getMonth(), now.getDate());
@@ -2011,6 +2124,12 @@
       const [intPart, decPart] = fixed.split('.');
       const spacedInt = intPart.replace(/\B(?=(\d{3})+(?!\d))/g, ' ');
       return decimals > 0 ? `${sign}€${spacedInt}.${decPart}` : `${sign}€${spacedInt}`;
+    }
+
+    function fmtSignedEur(v, decimals = 2) {
+      const n = Number(v) || 0;
+      if (n > 0) return `+${fmtEur(n, decimals)}`;
+      return fmtEur(n, decimals);
     }
 
     function fmtSmartEur(v) {
@@ -2300,6 +2419,7 @@
       const qInfo = getQuarterInfoForMonth(month);
       const year = qInfo.year;
 
+      // Цепочка по кварталам Q1..Q4 с переносом зачётного минуса IVA (IVA a compensar)
       let carriedIvaCredit = 0;
       const quartersBreakdown = [1, 2, 3, 4].map((qNum) => {
         const startM = (qNum - 1) * 3 + 1;
@@ -2336,6 +2456,7 @@
           label: `Q${qNum} ${year}`,
           shortLabel: `Q${qNum}`,
           months: qMonths,
+          monthDetails: qDataList,
           incomeGross,
           netPnl,
           rawIvaBalance,
@@ -2352,6 +2473,17 @@
       });
 
       const currentQuarterObj = quartersBreakdown.find((q) => q.key === qInfo.key) || quartersBreakdown[0];
+
+      // Суммарный сальдо IVA за прошлые месяцы внутри того же квартала + перенос с прошлого квартала
+      const idxInQuarter = currentQuarterObj.months.indexOf(month);
+      const prevMonthsInQuarter = idxInQuarter > 0
+        ? currentQuarterObj.monthDetails.slice(0, idxInQuarter)
+        : [];
+      const prevMonthsIvaSum = prevMonthsInQuarter.reduce((acc, x) => acc + x.ivaBalance, 0);
+      const priorNetCarryAndMonths = prevMonthsIvaSum - currentQuarterObj.carriedIn;
+      const cumulativeQuarterIvaToMonth =
+        priorNetCarryAndMonths + m.ivaBalance;
+
       const estimatedQuarterTax = currentQuarterObj.estimatedTax;
       const isQuarterPaid = currentQuarterObj.paid;
       const quarterPayment = currentQuarterObj.payment;
@@ -2411,8 +2543,6 @@
       const unifiedBalance =
         startingTotal + m.netPnl - totalQuarterPaidAll + totalYearRecDeltaAll - quarterlyTaxReserve;
 
-      // Ежемесячные расходы и взносы делим на дни месяца;
-      // неоплаченный квартальный резерв (IVA + IRPF/IS за квартал) делим на дни до конца квартала.
       const [yStr, mStr] = month.split('-').map(Number);
       const daysInMonth = yStr && mStr ? new Date(yStr, mStr, 0).getDate() : 30;
       const quarterDaysRemaining = calcDaysRemainingInQuarter(qInfo, month);
@@ -2441,6 +2571,10 @@
         quarter: qInfo,
         currentQuarterObj,
         quartersBreakdown,
+        prevMonthsInQuarter,
+        prevMonthsIvaSum,
+        priorNetCarryAndMonths,
+        cumulativeQuarterIvaToMonth,
         quarterIvaBalance: currentQuarterObj.quarterIvaPayable,
         quarterIrpfEstimate: currentQuarterObj.irpfEstimate,
         estimatedQuarterTax,
@@ -2474,6 +2608,51 @@
         breakEvenDaily,
         breakEvenCoveragePct
       };
+    }
+
+    function openIvaInfoModal(kind) {
+      const m = latestQuarterInfo || computeMetrics();
+      const titleEl = document.getElementById('iva-info-title');
+      const bodyEl = document.getElementById('iva-info-body');
+
+      if (kind === 'collected') {
+        titleEl.textContent = 'Собрано IVA (с гостей)';
+        bodyEl.innerHTML = `
+          <p style="margin-top:0;">Это сумма IVA (обычно 10% и 21%), начисленная в ваших отчётах <b>Cierre Z</b> за выбранный месяц (<b>${fmtEur(m.ivaOut)}</b>).</p>
+          <p style="margin-bottom:0;">Эти деньги собраны с гостей для налоговой (<i>Modelo 303</i>), а не являются чистой прибылью бара.</p>
+        `;
+      } else if (kind === 'credit') {
+        titleEl.textContent = 'Зачёт IVA (по фактурам)';
+        bodyEl.innerHTML = `
+          <p style="margin-top:0;">Входной IVA по полным расходным <b>Facturas</b> (<b>${fmtEur(m.ivaIn)}</b>), который уменьшает начисленный с продаж IVA.</p>
+          <p style="margin-bottom:0;">Упрощённые чеки (<b>Tickets</b>) сюда не включаются — их IVA не зачитывается из налога и показан отдельно в баннере «Незачтённый IVA по Tickets» (<b>${fmtEur(m.unclaimedTicketIva)}</b>).</p>
+        `;
+      } else {
+        const carryLine = m.currentQuarterObj && m.currentQuarterObj.carriedIn > 0
+          ? `<li>Перенос минуса с прошлого квартала: <b>-${fmtEur(m.currentQuarterObj.carriedIn)}</b></li>`
+          : '';
+        const prevLine = m.prevMonthsInQuarter && m.prevMonthsInQuarter.length > 0
+          ? `<li>Прошлые месяцы текущего квартала (${m.prevMonthsInQuarter.map(x => `${x.month}: ${fmtSignedEur(x.ivaBalance)}`).join(', ')}): <b>${fmtSignedEur(m.prevMonthsIvaSum)}</b></li>`
+          : '';
+
+        titleEl.textContent = 'Итог IVA за месяц и переносы';
+        bodyEl.innerHTML = `
+          <p style="margin-top:0;">Формула за выбранный месяц: <b>Собрано IVA − Зачёт IVA = ${fmtSignedEur(m.ivaBalance)}</b>.</p>
+          <ul style="padding-left:18px; margin:8px 0;">
+            <li>Минус по IVA — это <b>зачётный остаток (a compensar)</b> на следующие периоды, а не возврат наличными в кассу.</li>
+            ${carryLine}
+            ${prevLine}
+            <li>Накопленный итог по IVA в квартале с учётом переносов: <b>${fmtSignedEur(m.cumulativeQuarterIvaToMonth)}</b>.</li>
+          </ul>
+          <p style="margin-bottom:0;">Если в Q4 был минус, а в Q1 пошли продажи, прошлый минус помогает уменьшить налог нового периода.</p>
+        `;
+      }
+
+      document.getElementById('iva-info-modal').classList.add('open');
+    }
+
+    function closeIvaInfoModal() {
+      document.getElementById('iva-info-modal').classList.remove('open');
     }
 
     function openQuarterPayModal() {
@@ -2675,7 +2854,7 @@
 
       document.getElementById('pulse-tax-reserve').textContent = fmtSmartEur(m.quarterlyTaxReserve);
       const carrySuffix = m.currentQuarterObj && m.currentQuarterObj.carriedIn > 0
-        ? ` · перенос IVA -${fmtSmartEur(m.currentQuarterObj.carriedIn)}`
+        ? ` · перенос IVA -${fmtEur(m.currentQuarterObj.carriedIn)}`
         : '';
       document.getElementById('pulse-tax-model-sub').textContent =
         b.regime === 'sl'
@@ -2690,8 +2869,8 @@
         m.isQuarterPaid ? '€0 (оплачен)' : fmtSmartEur(m.quarterIrpfEstimate);
       document.getElementById('tax-row-iva-label').textContent =
         m.currentQuarterObj && m.currentQuarterObj.carriedIn > 0
-          ? `Сальдо IVA за ${m.quarter.shortLabel} (с учётом переноса):`
-          : `Сальдо IVA за ${m.quarter.shortLabel} (Z − Facturas):`;
+          ? `Итог IVA за ${m.quarter.shortLabel} (с учётом переноса):`
+          : `Итог IVA за ${m.quarter.shortLabel} (Z − Facturas):`;
       document.getElementById('tax-row-iva').textContent =
         m.isQuarterPaid ? '€0 (оплачен)' : fmtSmartEur(m.quarterIvaBalance);
 
@@ -2829,9 +3008,27 @@
     function renderDocsTab(m) {
       document.getElementById('docs-iva-out').textContent = fmtEur(m.ivaOut);
       document.getElementById('docs-iva-in').textContent = fmtEur(m.ivaIn);
+
       const balEl = document.getElementById('docs-iva-balance');
-      balEl.textContent = fmtEur(m.ivaBalance);
+      balEl.textContent = fmtSignedEur(m.ivaBalance);
       balEl.style.color = m.ivaBalance >= 0 ? 'var(--amber)' : 'var(--green)';
+
+      const carrySubEl = document.getElementById('docs-iva-carry-sub');
+      const hasPrevInQuarter = m.prevMonthsInQuarter && m.prevMonthsInQuarter.length > 0;
+      const hasCarriedFromPrevQuarter = m.currentQuarterObj && m.currentQuarterObj.carriedIn > 0;
+
+      if (hasPrevInQuarter || hasCarriedFromPrevQuarter) {
+        const parts = [];
+        if (hasCarriedFromPrevQuarter) {
+          parts.push(`перенос пред. кв.: -${fmtEur(m.currentQuarterObj.carriedIn)}`);
+        }
+        if (hasPrevInQuarter) {
+          parts.push(`прошлые мес. ${m.quarter.shortLabel}: ${fmtSignedEur(m.prevMonthsIvaSum)}`);
+        }
+        carrySubEl.innerHTML = `${parts.join(' · ')}<br><b>Итого ${m.quarter.shortLabel} (с учётом мес.): ${fmtSignedEur(m.cumulativeQuarterIvaToMonth)}</b>`;
+      } else {
+        carrySubEl.textContent = 'Переноса с прошлых периодов нет';
+      }
 
       let list = m.monthDocs.slice().reverse();
       if (docFilter === 'deferred') {
@@ -3027,7 +3224,7 @@
 
       const statusEl = document.getElementById('doc-ocr-status');
       const previewEl = document.getElementById('doc-photo-preview');
-      statusEl.textContent = 'Сжимаем фото и отправляем на распознавание...';
+      statusEl.textContent = `Сжимаем фото и отправляем в ${OCR_MODEL_NAME}...`;
 
       try {
         const compressed = await compressImageFile(file, 1500, 0.78);
@@ -3043,7 +3240,8 @@
           body: JSON.stringify({
             imageBase64: currentDocPhotoDataUrl,
             mimeType: currentDocPhotoMime,
-            hintType
+            hintType,
+            model: OCR_MODEL_NAME
           })
         });
 
@@ -3514,7 +3712,7 @@
       document.getElementById('gestor-summary-box').innerHTML = `
         <div style="font-weight:700; margin-bottom:4px;">Готово к выгрузке за ${m.month}:</div>
         <div class="muted small">• Документов в реестре: <b>${m.monthDocs.length}</b> (с фото: <b>${photoCount}</b>, без фото: <b>${m.missingPhotoCount}</b>)</div>
-        <div class="muted small">• Сальдо IVA (Z − Facturas): <b>${fmtEur(m.ivaBalance)}</b> • Незачтённый IVA Tickets: <b>${fmtEur(m.unclaimedTicketIva)}</b> • Отсрочки: <b>${fmtEur(m.deferredTotal)}</b></div>
+        <div class="muted small">• Итог IVA за месяц: <b>${fmtSignedEur(m.ivaBalance)}</b> • Незачтённый IVA Tickets: <b>${fmtEur(m.unclaimedTicketIva)}</b> • Отсрочки: <b>${fmtEur(m.deferredTotal)}</b></div>
       `;
 
       const nextYear = m.year + 1;
@@ -3672,9 +3870,9 @@
       const subject = encodeURIComponent(`Pulse — Документы за ${m.month} (${state.bar.name || 'Bar'})`);
       const body = encodeURIComponent(
         `Hola,\n\nEnvío el resumen de documentación de ${state.bar.name || 'Pulse'} (${m.month}):\n` +
-        `- IVA repercutido: ${fmtEur(m.ivaOut)}\n` +
-        `- IVA soportado (Facturas): ${fmtEur(m.ivaIn)}\n` +
-        `- Saldo IVA estimado: ${fmtEur(m.ivaBalance)}\n` +
+        `- Cobrado IVA (Cierre Z): ${fmtEur(m.ivaOut)}\n` +
+        `- Deducible IVA (Facturas): ${fmtEur(m.ivaIn)}\n` +
+        `- Resultado IVA del mes: ${fmtSignedEur(m.ivaBalance)}\n` +
         `- Pendiente / aplazado: ${fmtEur(m.deferredTotal)}\n\n` +
         `Adjunto archivo ZIP con registro CSV y fotos.\nUn saludo.`
       );
