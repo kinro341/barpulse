@@ -10,25 +10,61 @@ const SYSTEM_PROMPT = `
 Ты — бухгалтерский OCR-парсер для бизнеса в Испании (бар / ресторан / кафе, режимы Autónomo и SL).
 По изображению документа (Cierre Z / Informe Z, Factura от поставщика или Ticket / factura simplificada) извлеки данные и верни ТОЛЬКО валидный JSON без markdown-разметки.
 
-Правила полей:
-- doc_type: "z_report" (если это Informe Z / Cierre Z / закрытие кассы/смены), "factura" (если это полный счёт-фактура с реквизитами/NIF и выделенным IVA), или "ticket" (если это упрощённый чек / ticket). Если передан hintType и он явно подходит, учитывай его, но при явном Informe Z ставь "z_report".
-- doc_date: строка формата "YYYY-MM-DD" (если на Informe Z есть "Hasta" / дата закрытия — бери её, иначе дату документа). Если дата не распознана — null.
-- vendor_or_desc: строка — название заведения (для Cierre Z, например "Cierre Z") или поставщика / описание расхода.
-- nif_vendor: строка — NIF / CIF поставщика (например "B03112233") или пустая строка "".
-- doc_number: строка — номер документа / Z-отчёта / фактуры или пустая строка "".
-- payment_method: "efectivo" или "banco".
-- cash_amount: число >= 0 — сумма наличными / Efectivo (особенно для Cierre Z, если указана строка Efectivo).
-- card_amount: число >= 0 — сумма картой / Tarjeta / TPV / Banco (особенно для Cierre Z, если указана строка Tarjeta).
-- is_deferred: булево true/false — оплата с отсрочкой (pago aplazado / vencimiento), обычно false.
-- due_date: строка "YYYY-MM-DD" или null.
-- total: число >= 0 — итоговая сумма документа с IVA.
-- base_10: число >= 0 — налоговая база по ставке 10% (Horeca / еда / напитки).
-- iva_10: число >= 0 — сумма IVA 10%.
-- base_21: число >= 0 — налоговая база по ставке 21%.
-- iva_21: число >= 0 — сумма IVA 21%.
+Верни объект с полями:
+- doc_type: "z_report" | "factura" | "ticket"
+- doc_date: строка "YYYY-MM-DD" или null (для Informe Z бери дату закрытия "Hasta" в формате YYYY-MM-DD)
+- vendor_or_desc: строка
+- nif_vendor: строка
+- doc_number: строка
+- payment_method: "efectivo" | "banco"
+- cash_amount: число
+- card_amount: число
+- is_deferred: булево
+- due_date: строка "YYYY-MM-DD" или null
+- total: число
+- base_10: число
+- iva_10: число
+- base_21: число
+- iva_21: число
 
-Если на документе указана только общая сумма налога (например "Impuestos Totales" на Informe Z) и нет разбивки 10%/21%, распредели её в iva_10 (если это общепит/Horeca) или уточни базы так, чтобы base + iva соответствовало логике документа. Все денежные поля возвращай числами (не строками), с точностью до двух знаков после запятой.
+Все числа возвращай обычными JSON-числами (например 9020.05), без знака € и без пробелов.
 `.trim();
+
+function extractTextFromResponse(response) {
+  if (!response) return '';
+  if (typeof response.text === 'string') return response.text;
+  if (typeof response.text === 'function') {
+    try {
+      return String(response.text() || '');
+    } catch (_) {}
+  }
+  const parts = response?.candidates?.[0]?.content?.parts;
+  if (Array.isArray(parts)) {
+    return parts.map((p) => (typeof p?.text === 'string' ? p.text : '')).join('\n');
+  }
+  return '';
+}
+
+function safeParseJsonObject(text) {
+  const cleaned = String(text || '')
+    .replace(/```json\s*/gi, '')
+    .replace(/```\s*/g, '')
+    .trim();
+
+  try {
+    const obj = JSON.parse(cleaned);
+    if (obj && typeof obj === 'object') return obj;
+  } catch (_) {}
+
+  const start = cleaned.indexOf('{');
+  const end = cleaned.lastIndexOf('}');
+  if (start !== -1 && end !== -1 && end > start) {
+    const slice = cleaned.slice(start, end + 1);
+    return JSON.parse(slice);
+  }
+
+  return {};
+}
 
 function normalizeNumber(val, fallback = 0) {
   if (typeof val === 'number' && Number.isFinite(val)) {
@@ -36,8 +72,8 @@ function normalizeNumber(val, fallback = 0) {
   }
   if (typeof val === 'string') {
     const cleaned = val
-      .replace(/[€\s]/g, '')
-      .replace(/\.(?=\d{3}(?:,|$))/g, '')
+      .replace(/[€$£\s\u00A0]/g, '')
+      .replace(/\.(?=\d{3}(?:[.,]|$))/g, '')
       .replace(',', '.');
     const parsed = Number(cleaned);
     if (Number.isFinite(parsed)) {
@@ -51,7 +87,11 @@ function normalizeDate(val) {
   if (!val || typeof val !== 'string') return null;
   const trimmed = val.trim();
   if (/^\d{4}-\d{2}-\d{2}$/.test(trimmed)) return trimmed;
-  const dmyMatch = trimmed.match(/^(\d{2})[./-](\d{2})[./-](\d{4})$/);
+
+  const isoPrefix = trimmed.match(/^(\d{4}-\d{2}-\d{2})/);
+  if (isoPrefix) return isoPrefix[1];
+
+  const dmyMatch = trimmed.match(/(\d{2})[./-](\d{2})[./-](\d{4})/);
   if (dmyMatch) {
     return `${dmyMatch[3]}-${dmyMatch[2]}-${dmyMatch[1]}`;
   }
@@ -61,7 +101,7 @@ function normalizeDate(val) {
 function normalizeParsedDoc(raw, hintType = 'factura') {
   const obj = raw && typeof raw === 'object' ? raw : {};
 
-  let docType = obj.doc_type;
+  let docType = typeof obj.doc_type === 'string' ? obj.doc_type.trim() : '';
   if (!['z_report', 'factura', 'ticket'].includes(docType)) {
     docType = ['z_report', 'factura', 'ticket'].includes(hintType) ? hintType : 'factura';
   }
@@ -143,7 +183,7 @@ export default async function handler(req, res) {
           }
         },
         {
-          text: `${SYSTEM_PROMPT}\n\nПодсказка пользователя по типу документа (hintType): ${hintType}`
+          text: `${SYSTEM_PROMPT}\n\nhintType: ${hintType}`
         }
       ],
       config: {
@@ -152,16 +192,10 @@ export default async function handler(req, res) {
       }
     });
 
-    const rawText = response?.text || '{}';
-    let parsedJson = {};
-    try {
-      parsedJson = JSON.parse(rawText);
-    } catch (_) {
-      const match = rawText.match(/\{[\s\S]*\}/);
-      parsedJson = match ? JSON.parse(match[0]) : {};
-    }
-
+    const rawText = extractTextFromResponse(response);
+    const parsedJson = safeParseJsonObject(rawText);
     const parsed = normalizeParsedDoc(parsedJson, hintType);
+
     return res.status(200).json({
       ok: true,
       model: MODEL_NAME,
