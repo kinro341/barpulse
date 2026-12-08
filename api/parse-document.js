@@ -1,5 +1,6 @@
-const MODEL_NAME = 'gemini-3.8-flash';
+const DEFAULT_MODEL_NAME = 'gemini-3.8-flash';
 const MAX_RETRY_ATTEMPTS = 2;
+const FETCH_TIMEOUT_MS = 11000;
 
 const SYSTEM_PROMPT = `
 Ты — бухгалтерский OCR-парсер для бизнеса в Испании (бар / ресторан / кафе, режимы Autónomo и SL).
@@ -25,12 +26,17 @@ const SYSTEM_PROMPT = `
 Все числа возвращай обычными JSON-числами (например 9020.05), без знака € и без пробелов.
 `.trim();
 
+function getModelName() {
+  const envModel = (process.env.GEMINI_MODEL || '').trim();
+  return envModel || DEFAULT_MODEL_NAME;
+}
+
 function sleep(ms) {
   return new Promise((resolve) => setTimeout(resolve, ms));
 }
 
 function isTransientDemandError(status, message) {
-  if (status === 429 || status === 503 || status === 502 || status === 504) {
+  if (status === 429 || status === 503 || status === 502 || status === 504 || status === 408) {
     return true;
   }
   const msg = String(message || '').toLowerCase();
@@ -39,7 +45,10 @@ function isTransientDemandError(status, message) {
     msg.includes('experiencing high demand') ||
     msg.includes('temporarily unavailable') ||
     msg.includes('overloaded') ||
-    msg.includes('try again later')
+    msg.includes('try again later') ||
+    msg.includes('timeout') ||
+    msg.includes('timed out') ||
+    msg.includes('aborted')
   );
 }
 
@@ -151,32 +160,57 @@ function normalizeParsedDoc(raw, hintType = 'factura') {
   };
 }
 
-async function callGeminiWithRetry(apiKey, payloadBody) {
-  const endpoint = `https://generativelanguage.googleapis.com/v1beta/models/${MODEL_NAME}:generateContent?key=${encodeURIComponent(apiKey)}`;
-  let lastStatus = 500;
-  let lastMessage = 'OCR recognition failed';
+async function fetchWithAttemptTimeout(url, options, timeoutMs = FETCH_TIMEOUT_MS) {
+  const controller = new AbortController();
+  const timer = setTimeout(() => controller.abort(), timeoutMs);
+  try {
+    return await fetch(url, {
+      ...options,
+      signal: controller.signal
+    });
+  } finally {
+    clearTimeout(timer);
+  }
+}
+
+async function callGeminiWithRetry(apiKey, payloadBody, modelName) {
+  const endpoint = `https://generativelanguage.googleapis.com/v1beta/models/${encodeURIComponent(modelName)}:generateContent?key=${encodeURIComponent(apiKey)}`;
+  let lastStatus = 504;
+  let lastMessage = 'Gemini request timed out';
 
   for (let attempt = 0; attempt <= MAX_RETRY_ATTEMPTS; attempt++) {
-    const apiRes = await fetch(endpoint, {
-      method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify(payloadBody)
-    });
+    try {
+      const apiRes = await fetchWithAttemptTimeout(endpoint, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify(payloadBody)
+      });
 
-    const data = await apiRes.json().catch(() => ({}));
-    if (apiRes.ok) {
-      return { ok: true, data };
+      const data = await apiRes.json().catch(() => ({}));
+      if (apiRes.ok) {
+        return { ok: true, data };
+      }
+
+      lastStatus = apiRes.status;
+      lastMessage = data?.error?.message || `Gemini HTTP ${apiRes.status}`;
+
+      const canRetry = attempt < MAX_RETRY_ATTEMPTS && isTransientDemandError(apiRes.status, lastMessage);
+      if (!canRetry) {
+        return { ok: false, status: lastStatus, error: lastMessage };
+      }
+    } catch (err) {
+      const isTimeout = err?.name === 'AbortError';
+      lastStatus = isTimeout ? 504 : 502;
+      lastMessage = isTimeout
+        ? `Gemini ответ превысил ${FETCH_TIMEOUT_MS / 1000} сек`
+        : (err?.message || 'Network error calling Gemini');
+
+      if (attempt >= MAX_RETRY_ATTEMPTS) {
+        return { ok: false, status: lastStatus, error: lastMessage };
+      }
     }
 
-    lastStatus = apiRes.status;
-    lastMessage = data?.error?.message || `Gemini HTTP ${apiRes.status}`;
-
-    const canRetry = attempt < MAX_RETRY_ATTEMPTS && isTransientDemandError(apiRes.status, lastMessage);
-    if (!canRetry) {
-      return { ok: false, status: lastStatus, error: lastMessage };
-    }
-
-    const delayMs = 450 * (attempt + 1) + Math.floor(Math.random() * 150);
+    const delayMs = 350 * (attempt + 1) + Math.floor(Math.random() * 120);
     await sleep(delayMs);
   }
 
@@ -192,6 +226,8 @@ module.exports = async function handler(req, res) {
   if (!apiKey) {
     return res.status(500).json({ ok: false, error: 'GEMINI_API_KEY is not configured on server' });
   }
+
+  const modelName = getModelName();
 
   try {
     const {
@@ -231,10 +267,11 @@ module.exports = async function handler(req, res) {
       }
     };
 
-    const result = await callGeminiWithRetry(apiKey, payloadBody);
+    const result = await callGeminiWithRetry(apiKey, payloadBody, modelName);
     if (!result.ok) {
       return res.status(result.status || 503).json({
         ok: false,
+        model: modelName,
         error: result.error
       });
     }
@@ -245,13 +282,14 @@ module.exports = async function handler(req, res) {
 
     return res.status(200).json({
       ok: true,
-      model: MODEL_NAME,
+      model: modelName,
       parsed
     });
   } catch (err) {
     console.error('parse-document error:', err);
     return res.status(500).json({
       ok: false,
+      model: modelName,
       error: err?.message || 'OCR recognition failed'
     });
   }
