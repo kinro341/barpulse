@@ -783,7 +783,7 @@
 <body>
   <div id="toast" class="toast"></div>
 
-  <input id="attach-photo-input" type="file" accept="image/*" capture="environment" class="hidden" onchange="handleAttachPhotoToExisting(event)" />
+  <input id="attach-photo-input" type="file" accept="image/*" class="hidden" onchange="handleAttachPhotoToExisting(event)" />
 
   <!-- ONBOARDING -->
   <div id="onboarding-view" class="onboarding-wrap hidden">
@@ -1428,7 +1428,7 @@
 
       <div class="field-group">
         <label class="field-label">Фото чека, фактуры или Cierre Z (можно добавить и позже в списке)</label>
-        <input id="doc-photo-input" type="file" accept="image/*" capture="environment" onchange="handleDocPhotoChange(event)" />
+        <input id="doc-photo-input" type="file" accept="image/*" class="hidden" onchange="handleDocPhotoChange(event)" />
         <div id="doc-ocr-status" class="muted small" style="margin-top: 5px;"></div>
         <img id="doc-photo-preview" class="photo-preview hidden" alt="Предпросмотр документа" />
       </div>
