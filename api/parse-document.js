@@ -12,13 +12,9 @@ function getModelCandidates() {
     .map((s) => s.trim())
     .filter(Boolean);
 
-  const list = [
-    envPrimary || DEFAULT_PRIMARY_MODEL,
-    ...envFallbacks,
-    ...DEFAULT_FALLBACK_MODELS
-  ];
-
-  return Array.from(new Set(list.filter(Boolean)));
+  return Array.from(
+    new Set([envPrimary || DEFAULT_PRIMARY_MODEL, ...envFallbacks, ...DEFAULT_FALLBACK_MODELS].filter(Boolean))
+  );
 }
 
 function isRetryableStatusOrMessage(status, message) {
@@ -50,11 +46,56 @@ function extractJsonObject(rawText) {
   return JSON.parse(cleaned.slice(firstBrace, lastBrace + 1));
 }
 
+function normalizeVatBreakdown(parsed) {
+  const total = Number(parsed.total) || 0;
+  const totalIva = Number(parsed.total_iva) || 0;
+  let base10 = Number(parsed.base_10) || 0;
+  let iva10 = Number(parsed.iva_10) || 0;
+  let base21 = Number(parsed.base_21) || 0;
+  let iva21 = Number(parsed.iva_21) || 0;
+
+  if (base10 === 0 && iva10 === 0 && base21 === 0 && iva21 === 0 && total > 0 && totalIva > 0 && total > totalIva) {
+    const netTotal = Number((total - totalIva).toFixed(2));
+    const minIvaAt10 = netTotal * 0.10;
+    const maxIvaAt21 = netTotal * 0.21;
+
+    if (totalIva <= minIvaAt10 + 0.02) {
+      base10 = netTotal;
+      iva10 = Number(totalIva.toFixed(2));
+    } else if (totalIva >= maxIvaAt21 - 0.02) {
+      base21 = netTotal;
+      iva21 = Number(totalIva.toFixed(2));
+    } else {
+      const calcBase21 = Number(((totalIva - minIvaAt10) / 0.11).toFixed(2));
+      const calcBase10 = Number((netTotal - calcBase21).toFixed(2));
+      const calcIva21 = Number((calcBase21 * 0.21).toFixed(2));
+      const calcIva10 = Number((totalIva - calcIva21).toFixed(2));
+      base10 = Math.max(0, calcBase10);
+      iva10 = Math.max(0, calcIva10);
+      base21 = Math.max(0, calcBase21);
+      iva21 = Math.max(0, calcIva21);
+    }
+  }
+
+  return {
+    ...parsed,
+    total_iva: Number((totalIva || iva10 + iva21).toFixed(2)),
+    base_10: Number(base10.toFixed(2)),
+    iva_10: Number(iva10.toFixed(2)),
+    base_21: Number(base21.toFixed(2)),
+    iva_21: Number(iva21.toFixed(2))
+  };
+}
+
 async function callGeminiModel({ apiKey, modelName, base64Data, mimeType, hintType }) {
   const prompt = [
     'Ты бухгалтерский OCR-парсер для бара в Испании.',
     'Распознай документ на фото и верни ТОЛЬКО валидный JSON без пояснений и markdown.',
     `Подсказка по типу от пользователя: ${hintType || 'auto'}.`,
+    'ВАЖНЫЕ ПРАВИЛА:',
+    '1. Если это Informe Z / Cierre Z: doc_type="z_report". В качестве doc_date ВСЕГДА бери дату ЗАКРЫТИЯ смены (строка "Hasta" или "Fecha Cierre"), а НЕ "Inicio de Jornada" или старую "Fecha de Negocio". Формат YYYY-MM-DD (учитывай европейский формат ДД/ММ/ГГГГ).',
+    '2. Если на чеке указан общий налог ("Impuestos Totales" / "Total IVA"), запиши его в "total_iva". Если есть разбивка по 10% и 21% — заполни base_10, iva_10, base_21, iva_21. Если разбивки нет, оставь их 0, но обязательно заполни total и total_iva.',
+    '3. Для Cierre Z заполни cash_amount (Efectivo) и card_amount (Tarjeta), если они есть.',
     'Схема JSON:',
     '{',
     '  "doc_type": "z_report" | "factura" | "ticket",',
@@ -68,12 +109,12 @@ async function callGeminiModel({ apiKey, modelName, base64Data, mimeType, hintTy
     '  "is_deferred": boolean,',
     '  "due_date": "YYYY-MM-DD" | null,',
     '  "total": number,',
+    '  "total_iva": number,',
     '  "base_10": number,',
     '  "iva_10": number,',
     '  "base_21": number,',
     '  "iva_21": number',
-    '}',
-    'Если это Informe Z / Cierre Z, укажи doc_type="z_report", а наличные/карту в cash_amount и card_amount, если они видны.'
+    '}'
   ].join('\n');
 
   const endpoint = `https://generativelanguage.googleapis.com/v1beta/models/${encodeURIComponent(modelName)}:generateContent?key=${encodeURIComponent(apiKey)}`;
@@ -105,9 +146,7 @@ async function callGeminiModel({ apiKey, modelName, base64Data, mimeType, hintTy
 
   const payload = await response.json().catch(() => ({}));
   if (!response.ok) {
-    const errMsg =
-      (payload && payload.error && payload.error.message) ||
-      `HTTP ${response.status}`;
+    const errMsg = (payload && payload.error && payload.error.message) || `HTTP ${response.status}`;
     const err = new Error(errMsg);
     err.status = response.status;
     err.retryable = isRetryableStatusOrMessage(response.status, errMsg);
@@ -115,15 +154,9 @@ async function callGeminiModel({ apiKey, modelName, base64Data, mimeType, hintTy
   }
 
   const candidateText =
-    payload &&
-    payload.candidates &&
-    payload.candidates[0] &&
-    payload.candidates[0].content &&
-    payload.candidates[0].content.parts
-      ? payload.candidates[0].content.parts.map((p) => p.text || '').join('')
-      : '';
+    payload?.candidates?.[0]?.content?.parts?.map((p) => p.text || '').join('') || '';
 
-  return extractJsonObject(candidateText);
+  return normalizeVatBreakdown(extractJsonObject(candidateText));
 }
 
 export default async function handler(req, res) {
@@ -162,8 +195,7 @@ export default async function handler(req, res) {
         });
       } catch (err) {
         lastError = err;
-        const canRetrySameModel = err.retryable && attempt < 2;
-        if (canRetrySameModel) {
+        if (err.retryable && attempt < 2) {
           await sleep(700 * attempt);
           continue;
         }
