@@ -1217,29 +1217,8 @@
           <span class="pill blue">gemini-3.8-flash</span>
         </div>
         <div class="muted small">Если OCR возвращает ошибку устаревшей модели, обновите <code>api/parse-document.js</code> на сервере:</div>
-        <div class="code-snippet">import { GoogleGenAI } from '@google/genai';
-
-const ai = new GoogleGenAI({ apiKey: process.env.GEMINI_API_KEY });
-
-export default async function handler(req, res) {
-  if (req.method !== 'POST') return res.status(405).json({ ok: false, error: 'Method not allowed' });
-  try {
-    const { imageBase64, mimeType = 'image/jpeg', hintType = 'factura' } = req.body || {};
-    const cleanBase64 = String(imageBase64 || '').replace(/^data:image\/\w+;base64,/, '');
-    const response = await ai.models.generateContent({
-      model: 'gemini-3.8-flash',
-      contents: [
-        { inlineData: { data: cleanBase64, mimeType } },
-        `Extract Spanish receipt/invoice/Cierre Z fields as JSON (hintType=${hintType}): doc_type, doc_date (YYYY-MM-DD), vendor_or_desc, nif_vendor, doc_number, payment_method (banco|efectivo), cash_amount, card_amount, is_deferred, due_date, total, base_10, iva_10, base_21, iva_21.`
-      ],
-      config: { responseMimeType: 'application/json' }
-    });
-    const parsed = JSON.parse(response.text || '{}');
-    return res.status(200).json({ ok: true, parsed });
-  } catch (err) {
-    return res.status(500).json({ ok: false, error: err.message || 'OCR error' });
-  }
-}</div>
+        <div class="code-snippet">const MODEL_NAME = 'gemini-3.8-flash';
+// см. актуальный api/parse-document.js с fetch и retry</div>
       </section>
 
       <section class="card">
@@ -2419,7 +2398,6 @@ export default async function handler(req, res) {
       const qInfo = getQuarterInfoForMonth(month);
       const year = qInfo.year;
 
-      // Цепочка по кварталам Q1..Q4 с переносом зачётного минуса IVA (IVA a compensar)
       let carriedIvaCredit = 0;
       const quartersBreakdown = [1, 2, 3, 4].map((qNum) => {
         const startM = (qNum - 1) * 3 + 1;
@@ -2474,15 +2452,13 @@ export default async function handler(req, res) {
 
       const currentQuarterObj = quartersBreakdown.find((q) => q.key === qInfo.key) || quartersBreakdown[0];
 
-      // Суммарный сальдо IVA за прошлые месяцы внутри того же квартала + перенос с прошлого квартала
       const idxInQuarter = currentQuarterObj.months.indexOf(month);
       const prevMonthsInQuarter = idxInQuarter > 0
         ? currentQuarterObj.monthDetails.slice(0, idxInQuarter)
         : [];
       const prevMonthsIvaSum = prevMonthsInQuarter.reduce((acc, x) => acc + x.ivaBalance, 0);
       const priorNetCarryAndMonths = prevMonthsIvaSum - currentQuarterObj.carriedIn;
-      const cumulativeQuarterIvaToMonth =
-        priorNetCarryAndMonths + m.ivaBalance;
+      const cumulativeQuarterIvaToMonth = priorNetCarryAndMonths + m.ivaBalance;
 
       const estimatedQuarterTax = currentQuarterObj.estimatedTax;
       const isQuarterPaid = currentQuarterObj.paid;
@@ -3066,7 +3042,7 @@ export default async function handler(req, res) {
 
       try {
         showToast('Сжимаем и прикрепляем фото...');
-        const compressed = await compressImageFile(file, 1500, 0.78);
+        const compressed = await compressImageFile(file, 1280, 0.72);
         doc.photoDataUrl = compressed.dataUrl;
         saveState();
         renderAll();
@@ -3186,7 +3162,7 @@ export default async function handler(req, res) {
       recalcFromTotalIfEmpty();
     }
 
-    function compressImageFile(file, maxDim = 1500, quality = 0.78) {
+    function compressImageFile(file, maxDim = 1280, quality = 0.72) {
       return new Promise((resolve, reject) => {
         const reader = new FileReader();
         reader.onload = () => {
@@ -3226,8 +3202,11 @@ export default async function handler(req, res) {
       const previewEl = document.getElementById('doc-photo-preview');
       statusEl.textContent = `Сжимаем фото и отправляем в ${OCR_MODEL_NAME}...`;
 
+      const controller = new AbortController();
+      const timeoutId = setTimeout(() => controller.abort(), 25000);
+
       try {
-        const compressed = await compressImageFile(file, 1500, 0.78);
+        const compressed = await compressImageFile(file, 1280, 0.72);
         currentDocPhotoDataUrl = compressed.dataUrl;
         currentDocPhotoMime = compressed.mimeType;
         previewEl.src = currentDocPhotoDataUrl;
@@ -3237,6 +3216,7 @@ export default async function handler(req, res) {
         const res = await fetch('/api/parse-document', {
           method: 'POST',
           headers: { 'Content-Type': 'application/json' },
+          signal: controller.signal,
           body: JSON.stringify({
             imageBase64: currentDocPhotoDataUrl,
             mimeType: currentDocPhotoMime,
@@ -3245,9 +3225,9 @@ export default async function handler(req, res) {
           })
         });
 
-        const data = await res.json();
+        const data = await res.json().catch(() => ({}));
         if (!res.ok || !data.ok || !data.parsed) {
-          throw new Error(data.error || 'Не удалось распознать документ');
+          throw new Error(data.error || `HTTP ${res.status}`);
         }
 
         const p = data.parsed;
@@ -3282,7 +3262,12 @@ export default async function handler(req, res) {
         statusEl.textContent = 'Поля заполнены по фото — проверьте суммы и нажмите «Сохранить документ».';
         showToast('Документ распознан');
       } catch (err) {
-        statusEl.textContent = `Распознавание не сработало (${err.message}). Заполните поля вручную.`;
+        const reason = err?.name === 'AbortError'
+          ? 'Превышено время ожидания ответа (25 сек)'
+          : (err?.message || 'Ошибка сети или распознавания');
+        statusEl.textContent = `Распознавание не сработало (${reason}). Заполните поля вручную.`;
+      } finally {
+        clearTimeout(timeoutId);
       }
     }
 
