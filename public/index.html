@@ -731,6 +731,13 @@
       margin-bottom: 11px;
     }
 
+    .photo-picker-row {
+      display: flex;
+      gap: 8px;
+      flex-wrap: wrap;
+      align-items: center;
+    }
+
     .toast {
       position: fixed;
       top: 66px;
@@ -783,7 +790,9 @@
 <body>
   <div id="toast" class="toast"></div>
 
+  <!-- Выбор фото для существующего документа: медиатека/файлы + опционально камера -->
   <input id="attach-photo-input" type="file" accept="image/*" class="hidden" onchange="handleAttachPhotoToExisting(event)" />
+  <input id="attach-camera-input" type="file" accept="image/*" capture="environment" class="hidden" onchange="handleAttachPhotoToExisting(event)" />
 
   <!-- ONBOARDING -->
   <div id="onboarding-view" class="onboarding-wrap hidden">
@@ -1212,13 +1221,13 @@
         <div class="section-head">
           <div>
             <div class="section-title">OCR / распознавание фото (Gemini 3.8 Flash)</div>
-            <div class="muted small">Серверный роут /api/parse-document должен вызывать модель gemini-3.8-flash</div>
+            <div class="muted small">Серверный роут /api/parse-document вызывает модель из GEMINI_MODEL или gemini-3.8-flash</div>
           </div>
           <span class="pill blue">gemini-3.8-flash</span>
         </div>
-        <div class="muted small">Если OCR возвращает ошибку устаревшей модели, обновите <code>api/parse-document.js</code> на сервере:</div>
-        <div class="code-snippet">const MODEL_NAME = 'gemini-3.8-flash';
-// см. актуальный api/parse-document.js с fetch и retry</div>
+        <div class="muted small">Если OCR возвращает таймаут, проверьте переменную <code>GEMINI_API_KEY</code> и при необходимости задайте <code>GEMINI_MODEL</code> в настройках проекта на Vercel:</div>
+        <div class="code-snippet">GEMINI_API_KEY=...
+GEMINI_MODEL=gemini-3.8-flash</div>
       </section>
 
       <section class="card">
@@ -1427,9 +1436,18 @@
       </div>
 
       <div class="field-group">
-        <label class="field-label">Фото чека, фактуры или Cierre Z (можно добавить и позже в списке)</label>
+        <label class="field-label">Фото чека, фактуры или Cierre Z (можно выбрать из медиатеки или снять)</label>
         <input id="doc-photo-input" type="file" accept="image/*" class="hidden" onchange="handleDocPhotoChange(event)" />
-        <div id="doc-ocr-status" class="muted small" style="margin-top: 5px;"></div>
+        <input id="doc-camera-input" type="file" accept="image/*" capture="environment" class="hidden" onchange="handleDocPhotoChange(event)" />
+        <div class="photo-picker-row">
+          <button type="button" class="btn btn-secondary btn-sm" onclick="document.getElementById('doc-photo-input').click()">
+            🖼 Из медиатеки / файлов
+          </button>
+          <button type="button" class="btn btn-secondary btn-sm" onclick="document.getElementById('doc-camera-input').click()">
+            📷 Сделать фото
+          </button>
+        </div>
+        <div id="doc-ocr-status" class="muted small" style="margin-top: 6px;"></div>
         <img id="doc-photo-preview" class="photo-preview hidden" alt="Предпросмотр документа" />
       </div>
 
@@ -2953,8 +2971,11 @@
                 </select>
               </label>
               <div style="display:flex; flex-wrap:wrap; gap:8px; justify-content:flex-end;">
-                <button type="button" class="btn btn-secondary btn-sm" onclick="triggerAttachPhoto('${d.id}')">
-                  ${d.photoDataUrl ? 'Заменить фото' : '+ Фото'}
+                <button type="button" class="btn btn-secondary btn-sm" onclick="triggerAttachPhoto('${d.id}', false)">
+                  ${d.photoDataUrl ? 'Заменить из галереи' : '+ Из галереи'}
+                </button>
+                <button type="button" class="btn btn-secondary btn-sm" onclick="triggerAttachPhoto('${d.id}', true)">
+                  📷 Камера
                 </button>
                 ${d.status === 'deferred' && d.type !== 'z_report' ? `<button type="button" class="btn btn-green btn-sm" onclick="markDocPaid('${d.id}')">Отметить оплаченной</button>` : ''}
                 <button type="button" class="btn btn-danger-soft btn-sm" onclick="deleteDoc('${d.id}')">Удалить</button>
@@ -2968,7 +2989,7 @@
     function renderRecentDocs(docs) {
       const wrap = document.getElementById('pulse-recent-docs');
       if (!docs.length) {
-        wrap.innerHTML = '<div class="muted small">За выбранный месяц документов пока нет. Нажмите «+ Документ» или загрузите фото.</div>';
+        wrap.innerHTML = '<div class="muted small">За выбранный месяц документов пока нет. Нажмите «+ Документ» или выберите фото из медиатеки.</div>';
         return;
       }
       wrap.innerHTML = docs.slice().reverse().slice(0, 4).map(d => renderDocCard(d, true)).join('');
@@ -3024,9 +3045,9 @@
       wrap.innerHTML = list.map(d => renderDocCard(d, true)).join('');
     }
 
-    function triggerAttachPhoto(docId) {
+    function triggerAttachPhoto(docId, useCamera = false) {
       attachingPhotoDocId = docId;
-      const input = document.getElementById('attach-photo-input');
+      const input = document.getElementById(useCamera ? 'attach-camera-input' : 'attach-photo-input');
       input.value = '';
       input.click();
     }
@@ -3072,8 +3093,9 @@
       currentDocPhotoDataUrl = null;
       currentDocPhotoMime = 'image/jpeg';
       document.getElementById('doc-photo-input').value = '';
+      document.getElementById('doc-camera-input').value = '';
       document.getElementById('doc-photo-preview').classList.add('hidden');
-      document.getElementById('doc-ocr-status').textContent = 'Можно выбрать фото или заполнить вручную (документы без фото подсвечиваются в списке).';
+      document.getElementById('doc-ocr-status').textContent = 'Можно выбрать фото из медиатеки или заполнить вручную (документы без фото подсвечиваются в списке).';
 
       const typeVal = presetType === 'auto' ? 'factura' : presetType;
       document.getElementById('doc-type').value = typeVal;
