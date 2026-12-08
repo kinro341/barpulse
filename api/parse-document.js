@@ -1,5 +1,5 @@
 const MODEL_NAME = 'gemini-3.8-flash';
-const MAX_RETRY_ATTEMPTS = 3;
+const MAX_RETRY_ATTEMPTS = 2;
 
 const SYSTEM_PROMPT = `
 Ты — бухгалтерский OCR-парсер для бизнеса в Испании (бар / ресторан / кафе, режимы Autónomo и SL).
@@ -176,9 +176,8 @@ async function callGeminiWithRetry(apiKey, payloadBody) {
       return { ok: false, status: lastStatus, error: lastMessage };
     }
 
-    const baseDelay = 600 * Math.pow(2, attempt);
-    const jitter = Math.floor(Math.random() * 250);
-    await sleep(baseDelay + jitter);
+    const delayMs = 450 * (attempt + 1) + Math.floor(Math.random() * 150);
+    await sleep(delayMs);
   }
 
   return { ok: false, status: lastStatus, error: lastMessage };
