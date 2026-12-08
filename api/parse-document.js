@@ -1,9 +1,3 @@
-import { GoogleGenAI } from '@google/genai';
-
-const ai = new GoogleGenAI({
-  apiKey: process.env.GEMINI_API_KEY
-});
-
 const MODEL_NAME = 'gemini-3.8-flash';
 
 const SYSTEM_PROMPT = `
@@ -30,19 +24,10 @@ const SYSTEM_PROMPT = `
 Все числа возвращай обычными JSON-числами (например 9020.05), без знака € и без пробелов.
 `.trim();
 
-function extractTextFromResponse(response) {
-  if (!response) return '';
-  if (typeof response.text === 'string') return response.text;
-  if (typeof response.text === 'function') {
-    try {
-      return String(response.text() || '');
-    } catch (_) {}
-  }
-  const parts = response?.candidates?.[0]?.content?.parts;
-  if (Array.isArray(parts)) {
-    return parts.map((p) => (typeof p?.text === 'string' ? p.text : '')).join('\n');
-  }
-  return '';
+function extractTextFromGeminiJson(data) {
+  const parts = data?.candidates?.[0]?.content?.parts;
+  if (!Array.isArray(parts)) return '';
+  return parts.map((p) => (typeof p?.text === 'string' ? p.text : '')).join('\n');
 }
 
 function safeParseJsonObject(text) {
@@ -59,8 +44,7 @@ function safeParseJsonObject(text) {
   const start = cleaned.indexOf('{');
   const end = cleaned.lastIndexOf('}');
   if (start !== -1 && end !== -1 && end > start) {
-    const slice = cleaned.slice(start, end + 1);
-    return JSON.parse(slice);
+    return JSON.parse(cleaned.slice(start, end + 1));
   }
 
   return {};
@@ -153,7 +137,8 @@ export default async function handler(req, res) {
     return res.status(405).json({ ok: false, error: 'Method not allowed' });
   }
 
-  if (!process.env.GEMINI_API_KEY) {
+  const apiKey = process.env.GEMINI_API_KEY;
+  if (!apiKey) {
     return res.status(500).json({ ok: false, error: 'GEMINI_API_KEY is not configured on server' });
   }
 
@@ -173,26 +158,43 @@ export default async function handler(req, res) {
       ? mimeType
       : 'image/jpeg';
 
-    const response = await ai.models.generateContent({
-      model: MODEL_NAME,
-      contents: [
-        {
-          inlineData: {
-            data: cleanBase64,
-            mimeType: safeMime
+    const endpoint = `https://generativelanguage.googleapis.com/v1beta/models/${MODEL_NAME}:generateContent?key=${encodeURIComponent(apiKey)}`;
+
+    const apiRes = await fetch(endpoint, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({
+        contents: [
+          {
+            parts: [
+              {
+                inlineData: {
+                  mimeType: safeMime,
+                  data: cleanBase64
+                }
+              },
+              {
+                text: `${SYSTEM_PROMPT}\n\nhintType: ${hintType}`
+              }
+            ]
           }
-        },
-        {
-          text: `${SYSTEM_PROMPT}\n\nhintType: ${hintType}`
+        ],
+        generationConfig: {
+          responseMimeType: 'application/json',
+          temperature: 0.1
         }
-      ],
-      config: {
-        responseMimeType: 'application/json',
-        temperature: 0.1
-      }
+      })
     });
 
-    const rawText = extractTextFromResponse(response);
+    const data = await apiRes.json();
+    if (!apiRes.ok) {
+      return res.status(apiRes.status).json({
+        ok: false,
+        error: data?.error?.message || `Gemini HTTP ${apiRes.status}`
+      });
+    }
+
+    const rawText = extractTextFromGeminiJson(data);
     const parsedJson = safeParseJsonObject(rawText);
     const parsed = normalizeParsedDoc(parsedJson, hintType);
 
