@@ -731,45 +731,38 @@
       margin-bottom: 11px;
     }
 
-    .photo-unified-box {
-      background: var(--surface-2);
-      border: 1px solid var(--border);
-      border-radius: var(--radius-sm);
-      padding: 10px;
-      display: flex;
-      flex-direction: column;
-      gap: 8px;
-    }
-
-    .photo-source-bar {
+    .file-picker-row {
       display: flex;
       align-items: center;
-      justify-content: space-between;
-      gap: 8px;
-      flex-wrap: wrap;
-    }
-
-    .photo-source-pills {
-      display: inline-flex;
+      gap: 10px;
       background: var(--surface);
       border: 1px solid var(--border);
-      border-radius: 10px;
-      padding: 2px;
-      gap: 2px;
+      border-radius: var(--radius-sm);
+      padding: 8px 10px;
     }
 
-    .photo-source-btn {
-      padding: 5px 10px;
+    .file-picker-btn {
+      padding: 6px 12px;
       border-radius: 8px;
+      background: var(--surface-3);
+      border: 1px solid var(--border);
       font-size: 12px;
-      font-weight: 600;
-      color: var(--text-muted);
+      font-weight: 700;
+      color: var(--text);
+      white-space: nowrap;
+      flex-shrink: 0;
     }
 
-    .photo-source-btn.active {
-      background: var(--accent-soft);
-      color: var(--accent);
-      font-weight: 700;
+    .file-picker-btn:hover {
+      background: var(--surface-2);
+    }
+
+    .file-picker-name {
+      font-size: 13px;
+      color: var(--text);
+      overflow: hidden;
+      text-overflow: ellipsis;
+      white-space: nowrap;
     }
 
     .toast {
@@ -802,7 +795,7 @@
       border-radius: 10px;
       background: var(--surface);
       border: 1px solid var(--border);
-      margin-top: 2px;
+      margin-top: 8px;
     }
 
     .code-snippet {
@@ -824,9 +817,7 @@
 <body>
   <div id="toast" class="toast"></div>
 
-  <!-- Выбор фото для существующего документа: единый переключатель источника -->
   <input id="attach-photo-input" type="file" accept="image/*" class="hidden" onchange="handleAttachPhotoToExisting(event)" />
-  <input id="attach-camera-input" type="file" accept="image/*" capture="environment" class="hidden" onchange="handleAttachPhotoToExisting(event)" />
 
   <!-- ONBOARDING -->
   <div id="onboarding-view" class="onboarding-wrap hidden">
@@ -1470,27 +1461,14 @@ GEMINI_MODEL=gemini-4-hydrogen</div>
       </div>
 
       <div class="field-group">
-        <label class="field-label">Фото чека, фактуры или Cierre Z</label>
+        <label class="field-label">Фото чека, фактуры или Cierre Z (можно добавить и позже в списке)</label>
         <input id="doc-photo-input" type="file" accept="image/*" class="hidden" onchange="handleDocPhotoChange(event)" />
-        <input id="doc-camera-input" type="file" accept="image/*" capture="environment" class="hidden" onchange="handleDocPhotoChange(event)" />
-
-        <div class="photo-unified-box">
-          <div class="photo-source-bar">
-            <div class="photo-source-pills" role="group" aria-label="Источник фото">
-              <button type="button" id="photo-src-gallery" class="photo-source-btn active" onclick="setPhotoSourceMode('gallery')">
-                Медиатека / файлы
-              </button>
-              <button type="button" id="photo-src-camera" class="photo-source-btn" onclick="setPhotoSourceMode('camera')">
-                Камера
-              </button>
-            </div>
-            <button type="button" id="doc-photo-trigger-btn" class="btn btn-primary btn-sm" onclick="triggerNewDocPhotoPicker()">
-              Прикрепить и распознать
-            </button>
-          </div>
-          <div id="doc-ocr-status" class="muted small">Выберите источник и прикрепите фото для автозаполнения или заполните поля вручную.</div>
-          <img id="doc-photo-preview" class="photo-preview hidden" alt="Предпросмотр документа" />
+        <div class="file-picker-row" role="button" tabindex="0" onclick="triggerNewDocPhotoPicker()" onkeydown="if(event.key==='Enter'||event.key===' '){event.preventDefault();triggerNewDocPhotoPicker();}">
+          <span class="file-picker-btn">Выбрать файл</span>
+          <span id="doc-file-label" class="file-picker-name muted">Файл не выбран</span>
         </div>
+        <div id="doc-ocr-status" class="muted small" style="margin-top: 6px;">Прикрепите фото для автозаполнения или заполните поля вручную.</div>
+        <img id="doc-photo-preview" class="photo-preview hidden" alt="Предпросмотр документа" />
       </div>
 
       <div class="form-grid-2">
@@ -1753,7 +1731,6 @@ GEMINI_MODEL=gemini-4-hydrogen</div>
     let state = loadState();
     let onboardingRegime = 'autonomo';
     let docFilter = 'all';
-    let photoSourceMode = 'gallery';
     let editingStaffId = null;
     let activeTodayStaffId = null;
     let attachingPhotoDocId = null;
@@ -1762,21 +1739,8 @@ GEMINI_MODEL=gemini-4-hydrogen</div>
     let cloudPushTimer = null;
     let latestQuarterInfo = null;
 
-    function setPhotoSourceMode(mode) {
-      photoSourceMode = mode === 'camera' ? 'camera' : 'gallery';
-      const galBtn = document.getElementById('photo-src-gallery');
-      const camBtn = document.getElementById('photo-src-camera');
-      const trigBtn = document.getElementById('doc-photo-trigger-btn');
-      if (galBtn) galBtn.classList.toggle('active', photoSourceMode === 'gallery');
-      if (camBtn) camBtn.classList.toggle('active', photoSourceMode === 'camera');
-      if (trigBtn) {
-        trigBtn.textContent = photoSourceMode === 'camera' ? 'Открыть камеру' : 'Выбрать файл / фото';
-      }
-    }
-
     function triggerNewDocPhotoPicker() {
-      const inputId = photoSourceMode === 'camera' ? 'doc-camera-input' : 'doc-photo-input';
-      const el = document.getElementById(inputId);
+      const el = document.getElementById('doc-photo-input');
       if (el) {
         el.value = '';
         el.click();
@@ -3034,11 +2998,8 @@ GEMINI_MODEL=gemini-4-hydrogen</div>
                 </select>
               </label>
               <div style="display:flex; flex-wrap:wrap; gap:8px; justify-content:flex-end;">
-                <button type="button" class="btn btn-secondary btn-sm" onclick="triggerAttachPhoto('${d.id}', false)">
+                <button type="button" class="btn btn-secondary btn-sm" onclick="triggerAttachPhoto('${d.id}')">
                   ${d.photoDataUrl ? 'Заменить фото' : '+ Фото'}
-                </button>
-                <button type="button" class="btn btn-secondary btn-sm" onclick="triggerAttachPhoto('${d.id}', true)">
-                  📷 Камера
                 </button>
                 ${d.status === 'deferred' && d.type !== 'z_report' ? `<button type="button" class="btn btn-green btn-sm" onclick="markDocPaid('${d.id}')">Отметить оплаченной</button>` : ''}
                 <button type="button" class="btn btn-danger-soft btn-sm" onclick="deleteDoc('${d.id}')">Удалить</button>
@@ -3052,7 +3013,7 @@ GEMINI_MODEL=gemini-4-hydrogen</div>
     function renderRecentDocs(docs) {
       const wrap = document.getElementById('pulse-recent-docs');
       if (!docs.length) {
-        wrap.innerHTML = '<div class="muted small">За выбранный месяц документов пока нет. Нажмите «+ Документ» или выберите фото из медиатеки.</div>';
+        wrap.innerHTML = '<div class="muted small">За выбранный месяц документов пока нет. Нажмите «+ Документ» или выберите фото.</div>';
         return;
       }
       wrap.innerHTML = docs.slice().reverse().slice(0, 4).map(d => renderDocCard(d, true)).join('');
@@ -3108,9 +3069,9 @@ GEMINI_MODEL=gemini-4-hydrogen</div>
       wrap.innerHTML = list.map(d => renderDocCard(d, true)).join('');
     }
 
-    function triggerAttachPhoto(docId, useCamera = false) {
+    function triggerAttachPhoto(docId) {
       attachingPhotoDocId = docId;
-      const input = document.getElementById(useCamera ? 'attach-camera-input' : 'attach-photo-input');
+      const input = document.getElementById('attach-photo-input');
       input.value = '';
       input.click();
     }
@@ -3155,11 +3116,12 @@ GEMINI_MODEL=gemini-4-hydrogen</div>
     function openDocModal(presetType) {
       currentDocPhotoDataUrl = null;
       currentDocPhotoMime = 'image/jpeg';
-      setPhotoSourceMode('gallery');
       document.getElementById('doc-photo-input').value = '';
-      document.getElementById('doc-camera-input').value = '';
+      const fileLabel = document.getElementById('doc-file-label');
+      fileLabel.textContent = 'Файл не выбран';
+      fileLabel.classList.add('muted');
       document.getElementById('doc-photo-preview').classList.add('hidden');
-      document.getElementById('doc-ocr-status').textContent = 'Выберите источник и прикрепите фото для автозаполнения или заполните поля вручную.';
+      document.getElementById('doc-ocr-status').textContent = 'Прикрепите фото для автозаполнения или заполните поля вручную.';
 
       const typeVal = presetType === 'auto' ? 'factura' : presetType;
       document.getElementById('doc-type').value = typeVal;
@@ -3283,6 +3245,10 @@ GEMINI_MODEL=gemini-4-hydrogen</div>
     async function handleDocPhotoChange(event) {
       const file = event.target.files && event.target.files[0];
       if (!file) return;
+
+      const fileLabel = document.getElementById('doc-file-label');
+      fileLabel.textContent = file.name || 'image.jpg';
+      fileLabel.classList.remove('muted');
 
       const statusEl = document.getElementById('doc-ocr-status');
       const previewEl = document.getElementById('doc-photo-preview');
