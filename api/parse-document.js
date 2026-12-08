@@ -1,4 +1,5 @@
 const MODEL_NAME = 'gemini-3.8-flash';
+const MAX_RETRY_ATTEMPTS = 3;
 
 const SYSTEM_PROMPT = `
 Ты — бухгалтерский OCR-парсер для бизнеса в Испании (бар / ресторан / кафе, режимы Autónomo и SL).
@@ -23,6 +24,24 @@ const SYSTEM_PROMPT = `
 
 Все числа возвращай обычными JSON-числами (например 9020.05), без знака € и без пробелов.
 `.trim();
+
+function sleep(ms) {
+  return new Promise((resolve) => setTimeout(resolve, ms));
+}
+
+function isTransientDemandError(status, message) {
+  if (status === 429 || status === 503 || status === 502 || status === 504) {
+    return true;
+  }
+  const msg = String(message || '').toLowerCase();
+  return (
+    msg.includes('high demand') ||
+    msg.includes('experiencing high demand') ||
+    msg.includes('temporarily unavailable') ||
+    msg.includes('overloaded') ||
+    msg.includes('try again later')
+  );
+}
 
 function extractTextFromGeminiJson(data) {
   const parts = data?.candidates?.[0]?.content?.parts;
@@ -132,6 +151,39 @@ function normalizeParsedDoc(raw, hintType = 'factura') {
   };
 }
 
+async function callGeminiWithRetry(apiKey, payloadBody) {
+  const endpoint = `https://generativelanguage.googleapis.com/v1beta/models/${MODEL_NAME}:generateContent?key=${encodeURIComponent(apiKey)}`;
+  let lastStatus = 500;
+  let lastMessage = 'OCR recognition failed';
+
+  for (let attempt = 0; attempt <= MAX_RETRY_ATTEMPTS; attempt++) {
+    const apiRes = await fetch(endpoint, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify(payloadBody)
+    });
+
+    const data = await apiRes.json().catch(() => ({}));
+    if (apiRes.ok) {
+      return { ok: true, data };
+    }
+
+    lastStatus = apiRes.status;
+    lastMessage = data?.error?.message || `Gemini HTTP ${apiRes.status}`;
+
+    const canRetry = attempt < MAX_RETRY_ATTEMPTS && isTransientDemandError(apiRes.status, lastMessage);
+    if (!canRetry) {
+      return { ok: false, status: lastStatus, error: lastMessage };
+    }
+
+    const baseDelay = 600 * Math.pow(2, attempt);
+    const jitter = Math.floor(Math.random() * 250);
+    await sleep(baseDelay + jitter);
+  }
+
+  return { ok: false, status: lastStatus, error: lastMessage };
+}
+
 export default async function handler(req, res) {
   if (req.method !== 'POST') {
     return res.status(405).json({ ok: false, error: 'Method not allowed' });
@@ -149,65 +201,4 @@ export default async function handler(req, res) {
       hintType = 'factura'
     } = req.body || {};
 
-    if (!imageBase64 || typeof imageBase64 !== 'string') {
-      return res.status(400).json({ ok: false, error: 'imageBase64 is required' });
-    }
-
-    const cleanBase64 = imageBase64.replace(/^data:image\/[a-zA-Z0-9.+-]+;base64,/, '');
-    const safeMime = typeof mimeType === 'string' && mimeType.startsWith('image/')
-      ? mimeType
-      : 'image/jpeg';
-
-    const endpoint = `https://generativelanguage.googleapis.com/v1beta/models/${MODEL_NAME}:generateContent?key=${encodeURIComponent(apiKey)}`;
-
-    const apiRes = await fetch(endpoint, {
-      method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({
-        contents: [
-          {
-            parts: [
-              {
-                inlineData: {
-                  mimeType: safeMime,
-                  data: cleanBase64
-                }
-              },
-              {
-                text: `${SYSTEM_PROMPT}\n\nhintType: ${hintType}`
-              }
-            ]
-          }
-        ],
-        generationConfig: {
-          responseMimeType: 'application/json',
-          temperature: 0.1
-        }
-      })
-    });
-
-    const data = await apiRes.json();
-    if (!apiRes.ok) {
-      return res.status(apiRes.status).json({
-        ok: false,
-        error: data?.error?.message || `Gemini HTTP ${apiRes.status}`
-      });
-    }
-
-    const rawText = extractTextFromGeminiJson(data);
-    const parsedJson = safeParseJsonObject(rawText);
-    const parsed = normalizeParsedDoc(parsedJson, hintType);
-
-    return res.status(200).json({
-      ok: true,
-      model: MODEL_NAME,
-      parsed
-    });
-  } catch (err) {
-    console.error('parse-document error:', err);
-    return res.status(500).json({
-      ok: false,
-      error: err?.message || 'OCR recognition failed'
-    });
-  }
-}
+    if (!imageBase64
