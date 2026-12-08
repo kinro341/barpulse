@@ -731,11 +731,45 @@
       margin-bottom: 11px;
     }
 
-    .photo-picker-row {
+    .photo-unified-box {
+      background: var(--surface-2);
+      border: 1px solid var(--border);
+      border-radius: var(--radius-sm);
+      padding: 10px;
       display: flex;
+      flex-direction: column;
+      gap: 8px;
+    }
+
+    .photo-source-bar {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
       gap: 8px;
       flex-wrap: wrap;
-      align-items: center;
+    }
+
+    .photo-source-pills {
+      display: inline-flex;
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: 10px;
+      padding: 2px;
+      gap: 2px;
+    }
+
+    .photo-source-btn {
+      padding: 5px 10px;
+      border-radius: 8px;
+      font-size: 12px;
+      font-weight: 600;
+      color: var(--text-muted);
+    }
+
+    .photo-source-btn.active {
+      background: var(--accent-soft);
+      color: var(--accent);
+      font-weight: 700;
     }
 
     .toast {
@@ -766,9 +800,9 @@
       max-height: 180px;
       object-fit: contain;
       border-radius: 10px;
-      background: var(--surface-2);
+      background: var(--surface);
       border: 1px solid var(--border);
-      margin-top: 8px;
+      margin-top: 2px;
     }
 
     .code-snippet {
@@ -790,7 +824,7 @@
 <body>
   <div id="toast" class="toast"></div>
 
-  <!-- Выбор фото для существующего документа: медиатека/файлы + опционально камера -->
+  <!-- Выбор фото для существующего документа: единый переключатель источника -->
   <input id="attach-photo-input" type="file" accept="image/*" class="hidden" onchange="handleAttachPhotoToExisting(event)" />
   <input id="attach-camera-input" type="file" accept="image/*" capture="environment" class="hidden" onchange="handleAttachPhotoToExisting(event)" />
 
@@ -1220,14 +1254,14 @@
       <section class="card">
         <div class="section-head">
           <div>
-            <div class="section-title">OCR / распознавание фото (Gemini 3.8 Flash)</div>
-            <div class="muted small">Серверный роут /api/parse-document вызывает модель из GEMINI_MODEL или gemini-3.8-flash</div>
+            <div class="section-title">OCR / распознавание фото (Gemini API)</div>
+            <div class="muted small">Серверный роут /api/parse-document берёт модель из GEMINI_MODEL на Vercel</div>
           </div>
-          <span class="pill blue">gemini-3.8-flash</span>
+          <span id="gestor-ocr-model-pill" class="pill blue">GEMINI_MODEL</span>
         </div>
-        <div class="muted small">Если OCR возвращает таймаут, проверьте переменную <code>GEMINI_API_KEY</code> и при необходимости задайте <code>GEMINI_MODEL</code> в настройках проекта на Vercel:</div>
+        <div class="muted small">Если OCR возвращает ошибку лимита или перегрузки, проверьте <code>GEMINI_API_KEY</code> и задайте доступную модель в переменной <code>GEMINI_MODEL</code> в настройках проекта на Vercel:</div>
         <div class="code-snippet">GEMINI_API_KEY=...
-GEMINI_MODEL=gemini-3.8-flash</div>
+GEMINI_MODEL=gemini-4-hydrogen</div>
       </section>
 
       <section class="card">
@@ -1436,19 +1470,27 @@ GEMINI_MODEL=gemini-3.8-flash</div>
       </div>
 
       <div class="field-group">
-        <label class="field-label">Фото чека, фактуры или Cierre Z (можно выбрать из медиатеки или снять)</label>
+        <label class="field-label">Фото чека, фактуры или Cierre Z</label>
         <input id="doc-photo-input" type="file" accept="image/*" class="hidden" onchange="handleDocPhotoChange(event)" />
         <input id="doc-camera-input" type="file" accept="image/*" capture="environment" class="hidden" onchange="handleDocPhotoChange(event)" />
-        <div class="photo-picker-row">
-          <button type="button" class="btn btn-secondary btn-sm" onclick="document.getElementById('doc-photo-input').click()">
-            🖼 Из медиатеки / файлов
-          </button>
-          <button type="button" class="btn btn-secondary btn-sm" onclick="document.getElementById('doc-camera-input').click()">
-            📷 Сделать фото
-          </button>
+
+        <div class="photo-unified-box">
+          <div class="photo-source-bar">
+            <div class="photo-source-pills" role="group" aria-label="Источник фото">
+              <button type="button" id="photo-src-gallery" class="photo-source-btn active" onclick="setPhotoSourceMode('gallery')">
+                Медиатека / файлы
+              </button>
+              <button type="button" id="photo-src-camera" class="photo-source-btn" onclick="setPhotoSourceMode('camera')">
+                Камера
+              </button>
+            </div>
+            <button type="button" id="doc-photo-trigger-btn" class="btn btn-primary btn-sm" onclick="triggerNewDocPhotoPicker()">
+              Прикрепить и распознать
+            </button>
+          </div>
+          <div id="doc-ocr-status" class="muted small">Выберите источник и прикрепите фото для автозаполнения или заполните поля вручную.</div>
+          <img id="doc-photo-preview" class="photo-preview hidden" alt="Предпросмотр документа" />
         </div>
-        <div id="doc-ocr-status" class="muted small" style="margin-top: 6px;"></div>
-        <img id="doc-photo-preview" class="photo-preview hidden" alt="Предпросмотр документа" />
       </div>
 
       <div class="form-grid-2">
@@ -1673,7 +1715,6 @@ GEMINI_MODEL=gemini-3.8-flash</div>
   <script>
     const STORAGE_KEY = 'pulse_state_v2';
     const VENUE_ID_KEY = 'pulse_venue_id_v1';
-    const OCR_MODEL_NAME = 'gemini-3.8-flash';
     const DAYS_META = [
       { idx: 1, short: 'Пн' },
       { idx: 2, short: 'Вт' },
@@ -1712,6 +1753,7 @@ GEMINI_MODEL=gemini-3.8-flash</div>
     let state = loadState();
     let onboardingRegime = 'autonomo';
     let docFilter = 'all';
+    let photoSourceMode = 'gallery';
     let editingStaffId = null;
     let activeTodayStaffId = null;
     let attachingPhotoDocId = null;
@@ -1719,6 +1761,27 @@ GEMINI_MODEL=gemini-3.8-flash</div>
     let currentDocPhotoMime = 'image/jpeg';
     let cloudPushTimer = null;
     let latestQuarterInfo = null;
+
+    function setPhotoSourceMode(mode) {
+      photoSourceMode = mode === 'camera' ? 'camera' : 'gallery';
+      const galBtn = document.getElementById('photo-src-gallery');
+      const camBtn = document.getElementById('photo-src-camera');
+      const trigBtn = document.getElementById('doc-photo-trigger-btn');
+      if (galBtn) galBtn.classList.toggle('active', photoSourceMode === 'gallery');
+      if (camBtn) camBtn.classList.toggle('active', photoSourceMode === 'camera');
+      if (trigBtn) {
+        trigBtn.textContent = photoSourceMode === 'camera' ? 'Открыть камеру' : 'Выбрать файл / фото';
+      }
+    }
+
+    function triggerNewDocPhotoPicker() {
+      const inputId = photoSourceMode === 'camera' ? 'doc-camera-input' : 'doc-photo-input';
+      const el = document.getElementById(inputId);
+      if (el) {
+        el.value = '';
+        el.click();
+      }
+    }
 
     function getOrCreateVenueId() {
       try {
@@ -2972,7 +3035,7 @@ GEMINI_MODEL=gemini-3.8-flash</div>
               </label>
               <div style="display:flex; flex-wrap:wrap; gap:8px; justify-content:flex-end;">
                 <button type="button" class="btn btn-secondary btn-sm" onclick="triggerAttachPhoto('${d.id}', false)">
-                  ${d.photoDataUrl ? 'Заменить из галереи' : '+ Из галереи'}
+                  ${d.photoDataUrl ? 'Заменить фото' : '+ Фото'}
                 </button>
                 <button type="button" class="btn btn-secondary btn-sm" onclick="triggerAttachPhoto('${d.id}', true)">
                   📷 Камера
@@ -3092,10 +3155,11 @@ GEMINI_MODEL=gemini-3.8-flash</div>
     function openDocModal(presetType) {
       currentDocPhotoDataUrl = null;
       currentDocPhotoMime = 'image/jpeg';
+      setPhotoSourceMode('gallery');
       document.getElementById('doc-photo-input').value = '';
       document.getElementById('doc-camera-input').value = '';
       document.getElementById('doc-photo-preview').classList.add('hidden');
-      document.getElementById('doc-ocr-status').textContent = 'Можно выбрать фото из медиатеки или заполнить вручную (документы без фото подсвечиваются в списке).';
+      document.getElementById('doc-ocr-status').textContent = 'Выберите источник и прикрепите фото для автозаполнения или заполните поля вручную.';
 
       const typeVal = presetType === 'auto' ? 'factura' : presetType;
       document.getElementById('doc-type').value = typeVal;
@@ -3222,7 +3286,8 @@ GEMINI_MODEL=gemini-3.8-flash</div>
 
       const statusEl = document.getElementById('doc-ocr-status');
       const previewEl = document.getElementById('doc-photo-preview');
-      statusEl.textContent = `Сжимаем фото и отправляем в ${OCR_MODEL_NAME}...`;
+      const ocrPillEl = document.getElementById('gestor-ocr-model-pill');
+      statusEl.textContent = 'Сжимаем фото и отправляем на распознавание...';
 
       const controller = new AbortController();
       const timeoutId = setTimeout(() => controller.abort(), 25000);
@@ -3242,12 +3307,16 @@ GEMINI_MODEL=gemini-3.8-flash</div>
           body: JSON.stringify({
             imageBase64: currentDocPhotoDataUrl,
             mimeType: currentDocPhotoMime,
-            hintType,
-            model: OCR_MODEL_NAME
+            hintType
           })
         });
 
         const data = await res.json().catch(() => ({}));
+        const usedModel = data && data.model ? String(data.model) : '';
+        if (usedModel && ocrPillEl) {
+          ocrPillEl.textContent = usedModel;
+        }
+
         if (!res.ok || !data.ok || !data.parsed) {
           throw new Error(data.error || `HTTP ${res.status}`);
         }
@@ -3281,7 +3350,9 @@ GEMINI_MODEL=gemini-3.8-flash</div>
         document.getElementById('doc-iva-21').value = Number(p.iva_21 || 0).toFixed(2);
 
         onDocTypeChange();
-        statusEl.textContent = 'Поля заполнены по фото — проверьте суммы и нажмите «Сохранить документ».';
+        statusEl.textContent = usedModel
+          ? `Распознано через ${usedModel} — проверьте суммы и нажмите «Сохранить документ».`
+          : 'Поля заполнены по фото — проверьте суммы и нажмите «Сохранить документ».';
         showToast('Документ распознан');
       } catch (err) {
         const reason = err?.name === 'AbortError'
