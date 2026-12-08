@@ -201,4 +201,59 @@ module.exports = async function handler(req, res) {
       hintType = 'factura'
     } = req.body || {};
 
-    if (!imageBase64
+    if (!imageBase64 || typeof imageBase64 !== 'string') {
+      return res.status(400).json({ ok: false, error: 'imageBase64 is required' });
+    }
+
+    const cleanBase64 = imageBase64.replace(/^data:image\/[a-zA-Z0-9.+-]+;base64,/, '');
+    const safeMime = typeof mimeType === 'string' && mimeType.startsWith('image/')
+      ? mimeType
+      : 'image/jpeg';
+
+    const payloadBody = {
+      contents: [
+        {
+          parts: [
+            {
+              inlineData: {
+                mimeType: safeMime,
+                data: cleanBase64
+              }
+            },
+            {
+              text: `${SYSTEM_PROMPT}\n\nhintType: ${hintType}`
+            }
+          ]
+        }
+      ],
+      generationConfig: {
+        responseMimeType: 'application/json',
+        temperature: 0.1
+      }
+    };
+
+    const result = await callGeminiWithRetry(apiKey, payloadBody);
+    if (!result.ok) {
+      return res.status(result.status || 503).json({
+        ok: false,
+        error: result.error
+      });
+    }
+
+    const rawText = extractTextFromGeminiJson(result.data);
+    const parsedJson = safeParseJsonObject(rawText);
+    const parsed = normalizeParsedDoc(parsedJson, hintType);
+
+    return res.status(200).json({
+      ok: true,
+      model: MODEL_NAME,
+      parsed
+    });
+  } catch (err) {
+    console.error('parse-document error:', err);
+    return res.status(500).json({
+      ok: false,
+      error: err?.message || 'OCR recognition failed'
+    });
+  }
+};
