@@ -1,189 +1,177 @@
+import { GoogleGenAI } from '@google/genai';
+
+const ai = new GoogleGenAI({
+  apiKey: process.env.GEMINI_API_KEY
+});
+
+const MODEL_NAME = 'gemini-3.8-flash';
+
+const SYSTEM_PROMPT = `
+Ты — бухгалтерский OCR-парсер для бизнеса в Испании (бар / ресторан / кафе, режимы Autónomo и SL).
+По изображению документа (Cierre Z / Informe Z, Factura от поставщика или Ticket / factura simplificada) извлеки данные и верни ТОЛЬКО валидный JSON без markdown-разметки.
+
+Правила полей:
+- doc_type: "z_report" (если это Informe Z / Cierre Z / закрытие кассы/смены), "factura" (если это полный счёт-фактура с реквизитами/NIF и выделенным IVA), или "ticket" (если это упрощённый чек / ticket). Если передан hintType и он явно подходит, учитывай его, но при явном Informe Z ставь "z_report".
+- doc_date: строка формата "YYYY-MM-DD" (если на Informe Z есть "Hasta" / дата закрытия — бери её, иначе дату документа). Если дата не распознана — null.
+- vendor_or_desc: строка — название заведения (для Cierre Z, например "Cierre Z") или поставщика / описание расхода.
+- nif_vendor: строка — NIF / CIF поставщика (например "B03112233") или пустая строка "".
+- doc_number: строка — номер документа / Z-отчёта / фактуры или пустая строка "".
+- payment_method: "efectivo" или "banco".
+- cash_amount: число >= 0 — сумма наличными / Efectivo (особенно для Cierre Z, если указана строка Efectivo).
+- card_amount: число >= 0 — сумма картой / Tarjeta / TPV / Banco (особенно для Cierre Z, если указана строка Tarjeta).
+- is_deferred: булево true/false — оплата с отсрочкой (pago aplazado / vencimiento), обычно false.
+- due_date: строка "YYYY-MM-DD" или null.
+- total: число >= 0 — итоговая сумма документа с IVA.
+- base_10: число >= 0 — налоговая база по ставке 10% (Horeca / еда / напитки).
+- iva_10: число >= 0 — сумма IVA 10%.
+- base_21: число >= 0 — налоговая база по ставке 21%.
+- iva_21: число >= 0 — сумма IVA 21%.
+
+Если на документе указана только общая сумма налога (например "Impuestos Totales" на Informe Z) и нет разбивки 10%/21%, распредели её в iva_10 (если это общепит/Horeca) или уточни базы так, чтобы base + iva соответствовало логике документа. Все денежные поля возвращай числами (не строками), с точностью до двух знаков после запятой.
+`.trim();
+
+function normalizeNumber(val, fallback = 0) {
+  if (typeof val === 'number' && Number.isFinite(val)) {
+    return Number(val.toFixed(2));
+  }
+  if (typeof val === 'string') {
+    const cleaned = val
+      .replace(/[€\s]/g, '')
+      .replace(/\.(?=\d{3}(?:,|$))/g, '')
+      .replace(',', '.');
+    const parsed = Number(cleaned);
+    if (Number.isFinite(parsed)) {
+      return Number(parsed.toFixed(2));
+    }
+  }
+  return fallback;
+}
+
+function normalizeDate(val) {
+  if (!val || typeof val !== 'string') return null;
+  const trimmed = val.trim();
+  if (/^\d{4}-\d{2}-\d{2}$/.test(trimmed)) return trimmed;
+  const dmyMatch = trimmed.match(/^(\d{2})[./-](\d{2})[./-](\d{4})$/);
+  if (dmyMatch) {
+    return `${dmyMatch[3]}-${dmyMatch[2]}-${dmyMatch[1]}`;
+  }
+  return null;
+}
+
+function normalizeParsedDoc(raw, hintType = 'factura') {
+  const obj = raw && typeof raw === 'object' ? raw : {};
+
+  let docType = obj.doc_type;
+  if (!['z_report', 'factura', 'ticket'].includes(docType)) {
+    docType = ['z_report', 'factura', 'ticket'].includes(hintType) ? hintType : 'factura';
+  }
+
+  const cashAmount = normalizeNumber(obj.cash_amount, 0);
+  const cardAmount = normalizeNumber(obj.card_amount, 0);
+  let total = normalizeNumber(obj.total, 0);
+  if (total <= 0 && (cashAmount > 0 || cardAmount > 0)) {
+    total = Number((cashAmount + cardAmount).toFixed(2));
+  }
+
+  const base10 = normalizeNumber(obj.base_10, 0);
+  const iva10 = normalizeNumber(obj.iva_10, 0);
+  const base21 = normalizeNumber(obj.base_21, 0);
+  const iva21 = normalizeNumber(obj.iva_21, 0);
+
+  let paymentMethod = obj.payment_method === 'efectivo' ? 'efectivo' : 'banco';
+  if (docType === 'z_report' && cashAmount > 0 && cardAmount === 0) {
+    paymentMethod = 'efectivo';
+  }
+
+  const isDeferred = docType === 'z_report' ? false : Boolean(obj.is_deferred);
+  const dueDate = isDeferred ? normalizeDate(obj.due_date) : null;
+
+  return {
+    doc_type: docType,
+    doc_date: normalizeDate(obj.doc_date),
+    vendor_or_desc:
+      typeof obj.vendor_or_desc === 'string' && obj.vendor_or_desc.trim()
+        ? obj.vendor_or_desc.trim()
+        : (docType === 'z_report' ? 'Cierre Z' : ''),
+    nif_vendor: typeof obj.nif_vendor === 'string' ? obj.nif_vendor.trim() : '',
+    doc_number: typeof obj.doc_number === 'string' ? obj.doc_number.trim() : '',
+    payment_method: paymentMethod,
+    cash_amount: cashAmount,
+    card_amount: cardAmount,
+    is_deferred: isDeferred,
+    due_date: dueDate,
+    total,
+    base_10: base10,
+    iva_10: iva10,
+    base_21: base21,
+    iva_21: iva21
+  };
+}
+
 export default async function handler(req, res) {
   if (req.method !== 'POST') {
     return res.status(405).json({ ok: false, error: 'Method not allowed' });
   }
 
+  if (!process.env.GEMINI_API_KEY) {
+    return res.status(500).json({ ok: false, error: 'GEMINI_API_KEY is not configured on server' });
+  }
+
   try {
-    const { imageBase64, mimeType = 'image/jpeg', hintType = 'auto' } = req.body || {};
+    const {
+      imageBase64,
+      mimeType = 'image/jpeg',
+      hintType = 'factura'
+    } = req.body || {};
 
     if (!imageBase64 || typeof imageBase64 !== 'string') {
-      return res.status(400).json({ ok: false, error: 'Missing imageBase64' });
+      return res.status(400).json({ ok: false, error: 'imageBase64 is required' });
     }
 
-    const apiKey = process.env.GEMINI_API_KEY;
-    if (!apiKey) {
-      return res.status(500).json({ ok: false, error: 'GEMINI_API_KEY is not configured' });
-    }
+    const cleanBase64 = imageBase64.replace(/^data:image\/[a-zA-Z0-9.+-]+;base64,/, '');
+    const safeMime = typeof mimeType === 'string' && mimeType.startsWith('image/')
+      ? mimeType
+      : 'image/jpeg';
 
-    const cleanBase64 = imageBase64.includes(',')
-      ? imageBase64.split(',')[1]
-      : imageBase64;
-
-    const systemPrompt = [
-      'You are an accounting OCR parser for hospitality businesses (bars, cafes, restaurants) in Spain.',
-      'Analyze the uploaded image (Cierre Z cash register report, Factura supplier invoice, or Ticket simplified receipt).',
-      `User hint type: ${hintType}.`,
-      'Extract exact figures and return ONLY a valid JSON object with these keys:',
-      '{',
-      '  "doc_type": "z_report" | "factura" | "ticket",',
-      '  "doc_date": "YYYY-MM-DD" or null,',
-      '  "vendor_or_desc": string or null,',
-      '  "nif_vendor": string or null,',
-      '  "doc_number": string or null,',
-      '  "payment_method": "efectivo" | "banco",',
-      '  "cash_amount": number,',
-      '  "card_amount": number,',
-      '  "is_deferred": boolean,',
-      '  "due_date": "YYYY-MM-DD" or null,',
-      '  "base_10": number,',
-      '  "iva_10": number,',
-      '  "base_21": number,',
-      '  "iva_21": number,',
-      '  "total": number',
-      '}',
-      'Rules for Cierre Z (z_report):',
-      '- Look for cash breakdown (Efectivo, Metálico, Caja) -> cash_amount.',
-      '- Look for card/bank/TPV breakdown (Tarjeta, Datafono, TPV, Banco, Visa, Mastercard) -> card_amount.',
-      '- If cash_amount or card_amount is present on a Cierre Z, set both accurately as numbers (0 if not shown).',
-      '- Set payment_method to "efectivo" if cash_amount > card_amount, otherwise "banco".',
-      'Rules for IVA & totals:',
-      '- In Spain hospitality (Horeca), food/drinks are often 10% IVA; other items/services may be 21% IVA.',
-      '- All amounts must be numeric values (use dot as decimal separator, 0 if missing).',
-      '- Never wrap output in markdown fences or extra commentary.'
-    ].join('\n');
-
-    const modelsToTry = [
-      'gemini-2.5-flash',
-      'gemini-2.0-flash'
-    ];
-
-    let rawText = '';
-    let lastError = null;
-
-    for (const model of modelsToTry) {
-      const endpoint = `https://generativelanguage.googleapis.com/v1beta/models/${model}:generateContent?key=${encodeURIComponent(apiKey)}`;
-      const response = await fetch(endpoint, {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({
-          contents: [
-            {
-              role: 'user',
-              parts: [
-                { text: systemPrompt },
-                {
-                  inline_data: {
-                    mime_type: mimeType,
-                    data: cleanBase64
-                  }
-                }
-              ]
-            }
-          ],
-          generationConfig: {
-            temperature: 0.1,
-            responseMimeType: 'application/json'
+    const response = await ai.models.generateContent({
+      model: MODEL_NAME,
+      contents: [
+        {
+          inlineData: {
+            data: cleanBase64,
+            mimeType: safeMime
           }
-        })
-      });
-
-      const data = await response.json().catch(() => ({}));
-      if (!response.ok) {
-        lastError = data?.error?.message || `Gemini API HTTP ${response.status}`;
-        continue;
+        },
+        {
+          text: `${SYSTEM_PROMPT}\n\nПодсказка пользователя по типу документа (hintType): ${hintType}`
+        }
+      ],
+      config: {
+        responseMimeType: 'application/json',
+        temperature: 0.1
       }
+    });
 
-      rawText =
-        data?.candidates?.[0]?.content?.parts
-          ?.map((p) => p?.text || '')
-          .join('')
-          .trim() || '';
-
-      if (rawText) break;
-    }
-
-    if (!rawText) {
-      return res.status(502).json({
-        ok: false,
-        error: lastError || 'Empty response from OCR model'
-      });
-    }
-
-    const cleanedJsonStr = rawText
-      .replace(/^```json\s*/i, '')
-      .replace(/^```\s*/i, '')
-      .replace(/\s*```$/i, '')
-      .trim();
-
-    let parsedObj;
+    const rawText = response?.text || '{}';
+    let parsedJson = {};
     try {
-      parsedObj = JSON.parse(cleanedJsonStr);
-    } catch {
-      const match = cleanedJsonStr.match(/\{[\s\S]*\}/);
-      if (!match) {
-        return res.status(502).json({ ok: false, error: 'OCR returned non-JSON output' });
-      }
-      parsedObj = JSON.parse(match[0]);
+      parsedJson = JSON.parse(rawText);
+    } catch (_) {
+      const match = rawText.match(/\{[\s\S]*\}/);
+      parsedJson = match ? JSON.parse(match[0]) : {};
     }
 
-    const num = (v) => {
-      if (typeof v === 'number') return Number.isFinite(v) ? v : 0;
-      if (typeof v === 'string') {
-        const cleaned = v.replace(/[^\d,.-]/g, '').replace(',', '.');
-        const n = Number(cleaned);
-        return Number.isFinite(n) ? n : 0;
-      }
-      return 0;
-    };
-
-    const cashAmount = num(parsedObj.cash_amount);
-    const cardAmount = num(parsedObj.card_amount);
-    const base10 = num(parsedObj.base_10);
-    const iva10 = num(parsedObj.iva_10);
-    const base21 = num(parsedObj.base_21);
-    const iva21 = num(parsedObj.iva_21);
-
-    let total = num(parsedObj.total);
-    if (total <= 0 && (cashAmount > 0 || cardAmount > 0)) {
-      total = Number((cashAmount + cardAmount).toFixed(2));
-    }
-    if (total <= 0) {
-      total = Number((base10 + iva10 + base21 + iva21).toFixed(2));
-    }
-
-    const validTypes = ['z_report', 'factura', 'ticket'];
-    const docType = validTypes.includes(parsedObj.doc_type)
-      ? parsedObj.doc_type
-      : (hintType === 'z_report' || hintType === 'factura' || hintType === 'ticket' ? hintType : 'factura');
-
-    const paymentMethod =
-      parsedObj.payment_method === 'efectivo' || parsedObj.payment_method === 'banco'
-        ? parsedObj.payment_method
-        : (cashAmount > cardAmount ? 'efectivo' : 'banco');
-
-    const parsed = {
-      doc_type: docType,
-      doc_date: typeof parsedObj.doc_date === 'string' && parsedObj.doc_date ? parsedObj.doc_date : null,
-      vendor_or_desc: typeof parsedObj.vendor_or_desc === 'string' ? parsedObj.vendor_or_desc : null,
-      nif_vendor: typeof parsedObj.nif_vendor === 'string' ? parsedObj.nif_vendor : null,
-      doc_number: typeof parsedObj.doc_number === 'string' ? parsedObj.doc_number : null,
-      payment_method: paymentMethod,
-      cash_amount: cashAmount,
-      card_amount: cardAmount,
-      is_deferred: Boolean(parsedObj.is_deferred),
-      due_date: typeof parsedObj.due_date === 'string' && parsedObj.due_date ? parsedObj.due_date : null,
-      base_10: base10,
-      iva_10: iva10,
-      base_21: base21,
-      iva_21: iva21,
-      total
-    };
-
-    return res.status(200).json({ ok: true, parsed });
+    const parsed = normalizeParsedDoc(parsedJson, hintType);
+    return res.status(200).json({
+      ok: true,
+      model: MODEL_NAME,
+      parsed
+    });
   } catch (err) {
+    console.error('parse-document error:', err);
     return res.status(500).json({
       ok: false,
-      error: err?.message || 'Unexpected server error'
+      error: err?.message || 'OCR recognition failed'
     });
   }
 }
