@@ -1252,7 +1252,7 @@
         </div>
         <div class="muted small">Если OCR возвращает ошибку лимита или перегрузки, проверьте <code>GEMINI_API_KEY</code> и задайте доступную модель в переменной <code>GEMINI_MODEL</code> в настройках проекта на Vercel:</div>
         <div class="code-snippet">GEMINI_API_KEY=...
-GEMINI_MODEL=gemini-4-hydrogen</div>
+GEMINI_MODEL=gemini-2.5-flash</div>
       </section>
 
       <section class="card">
@@ -1467,7 +1467,12 @@ GEMINI_MODEL=gemini-4-hydrogen</div>
           <span class="file-picker-btn">Выбрать файл</span>
           <span id="doc-file-label" class="file-picker-name muted">Файл не выбран</span>
         </div>
-        <div id="doc-ocr-status" class="muted small" style="margin-top: 6px;">Прикрепите фото для автозаполнения или заполните поля вручную.</div>
+        <div style="display: flex; align-items: center; justify-content: space-between; gap: 8px; margin-top: 6px; flex-wrap: wrap;">
+          <div id="doc-ocr-status" class="muted small">Прикрепите фото для автозаполнения или заполните поля вручную.</div>
+          <button type="button" id="doc-retry-ocr-btn" class="btn btn-secondary btn-sm hidden" onclick="retryCurrentDocOcr()">
+            Повторить OCR
+          </button>
+        </div>
         <img id="doc-photo-preview" class="photo-preview hidden" alt="Предпросмотр документа" />
       </div>
 
@@ -3121,6 +3126,7 @@ GEMINI_MODEL=gemini-4-hydrogen</div>
       fileLabel.textContent = 'Файл не выбран';
       fileLabel.classList.add('muted');
       document.getElementById('doc-photo-preview').classList.add('hidden');
+      document.getElementById('doc-retry-ocr-btn').classList.add('hidden');
       document.getElementById('doc-ocr-status').textContent = 'Прикрепите фото для автозаполнения или заполните поля вручную.';
 
       const typeVal = presetType === 'auto' ? 'factura' : presetType;
@@ -3242,29 +3248,20 @@ GEMINI_MODEL=gemini-4-hydrogen</div>
       });
     }
 
-    async function handleDocPhotoChange(event) {
-      const file = event.target.files && event.target.files[0];
-      if (!file) return;
-
-      const fileLabel = document.getElementById('doc-file-label');
-      fileLabel.textContent = file.name || 'image.jpg';
-      fileLabel.classList.remove('muted');
+    async function runOcrOnCurrentPhoto() {
+      if (!currentDocPhotoDataUrl) return;
 
       const statusEl = document.getElementById('doc-ocr-status');
-      const previewEl = document.getElementById('doc-photo-preview');
       const ocrPillEl = document.getElementById('gestor-ocr-model-pill');
-      statusEl.textContent = 'Сжимаем фото и отправляем на распознавание...';
+      const retryBtn = document.getElementById('doc-retry-ocr-btn');
+
+      statusEl.textContent = 'Распознаём документ...';
+      if (retryBtn) retryBtn.classList.add('hidden');
 
       const controller = new AbortController();
-      const timeoutId = setTimeout(() => controller.abort(), 25000);
+      const timeoutId = setTimeout(() => controller.abort(), 30000);
 
       try {
-        const compressed = await compressImageFile(file, 1280, 0.72);
-        currentDocPhotoDataUrl = compressed.dataUrl;
-        currentDocPhotoMime = compressed.mimeType;
-        previewEl.src = currentDocPhotoDataUrl;
-        previewEl.classList.remove('hidden');
-
         const hintType = document.getElementById('doc-type').value;
         const res = await fetch('/api/parse-document', {
           method: 'POST',
@@ -3315,6 +3312,16 @@ GEMINI_MODEL=gemini-4-hydrogen</div>
         document.getElementById('doc-base-21').value = Number(p.base_21 || 0).toFixed(2);
         document.getElementById('doc-iva-21').value = Number(p.iva_21 || 0).toFixed(2);
 
+        const has10 = (Number(p.base_10) || 0) > 0 || (Number(p.iva_10) || 0) > 0;
+        const has21 = (Number(p.base_21) || 0) > 0 || (Number(p.iva_21) || 0) > 0;
+        if (has10 && has21) {
+          document.getElementById('doc-vat-mode').value = 'mixed';
+        } else if (has21) {
+          document.getElementById('doc-vat-mode').value = '21';
+        } else if (has10) {
+          document.getElementById('doc-vat-mode').value = '10';
+        }
+
         onDocTypeChange();
         statusEl.textContent = usedModel
           ? `Распознано через ${usedModel} — проверьте суммы и нажмите «Сохранить документ».`
@@ -3322,11 +3329,44 @@ GEMINI_MODEL=gemini-4-hydrogen</div>
         showToast('Документ распознан');
       } catch (err) {
         const reason = err?.name === 'AbortError'
-          ? 'Превышено время ожидания ответа (25 сек)'
-          : (err?.message || 'Ошибка сети или распознавания');
-        statusEl.textContent = `Распознавание не сработало (${reason}). Заполните поля вручную.`;
+          ? 'Превышено время ожидания ответа (30 сек)'
+          : (err?.message || 'Ошибка сети или перегрузка модели');
+        statusEl.textContent = `OCR временно недоступен (${reason}). Фото сохранено — заполните поля вручную или нажмите «Повторить OCR».`;
+        if (retryBtn) retryBtn.classList.remove('hidden');
       } finally {
         clearTimeout(timeoutId);
+      }
+    }
+
+    function retryCurrentDocOcr() {
+      if (!currentDocPhotoDataUrl) {
+        showToast('Сначала выберите фото');
+        return;
+      }
+      runOcrOnCurrentPhoto();
+    }
+
+    async function handleDocPhotoChange(event) {
+      const file = event.target.files && event.target.files[0];
+      if (!file) return;
+
+      const fileLabel = document.getElementById('doc-file-label');
+      fileLabel.textContent = file.name || 'image.jpg';
+      fileLabel.classList.remove('muted');
+
+      const statusEl = document.getElementById('doc-ocr-status');
+      const previewEl = document.getElementById('doc-photo-preview');
+      statusEl.textContent = 'Сжимаем фото и отправляем на распознавание...';
+
+      try {
+        const compressed = await compressImageFile(file, 1280, 0.72);
+        currentDocPhotoDataUrl = compressed.dataUrl;
+        currentDocPhotoMime = compressed.mimeType;
+        previewEl.src = currentDocPhotoDataUrl;
+        previewEl.classList.remove('hidden');
+        await runOcrOnCurrentPhoto();
+      } catch (err) {
+        statusEl.textContent = 'Не удалось обработать фото. Заполните поля вручную.';
       }
     }
 
